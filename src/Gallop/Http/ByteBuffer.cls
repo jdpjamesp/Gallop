@@ -16,6 +16,12 @@ class Gallop.Http.ByteBuffer:
         get.
         private set.
 
+    /* For classes that must own a raw MEMPTR for speed (inflate, checksum tables): report its size here so
+       leak tests see it. Pass +n when allocating and -n when freeing. */
+    method public static void Track(piDelta as int64):
+        AllocatedBytes = AllocatedBytes + piDelta.
+    end method.
+
     constructor public ByteBuffer():
         this-object(8192).
     end constructor.

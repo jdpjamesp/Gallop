@@ -15,6 +15,7 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
         field seq  as integer
         field data as character
         field isTimeout as logical
+        field isHex as logical
         index idx is primary unique seq.
 
     define private variable iNextSeq as integer no-undo initial 1.
@@ -45,6 +46,15 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
         assign ttChunk.seq  = iNextSeq
                ttChunk.data = pcData
                iNextSeq     = iNextSeq + 1.
+    end method.
+
+    /* Queue binary bytes given as hex digits (e.g. a gzip body); at most 32000 bytes per chunk. */
+    method public void EnqueueHex(pcHex as character):
+        create ttChunk.
+        assign ttChunk.seq   = iNextSeq
+               ttChunk.data  = pcHex
+               ttChunk.isHex = true
+               iNextSeq      = iNextSeq + 1.
     end method.
 
     /* The next Read raises a TimeoutError, as a socket whose idle limit expired would. */
@@ -87,6 +97,16 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
         do:
             delete ttChunk.
             undo, throw new TimeoutError("Read timed out (fake)").
+        end.
+        if ttChunk.isHex then
+        do:
+            iTake = minimum(piMaxBytes, length(ttChunk.data) / 2).
+            put-bytes(pmBuffer, 1) = hex-decode(substring(ttChunk.data, 1, iTake * 2)).
+            if iTake * 2 = length(ttChunk.data) then
+                delete ttChunk.
+            else
+                ttChunk.data = substring(ttChunk.data, iTake * 2 + 1).
+            return iTake.
         end.
         iTake = minimum(piMaxBytes, length(ttChunk.data, "RAW")).
         put-string(pmBuffer, 1, iTake) = substring(ttChunk.data, 1, iTake).

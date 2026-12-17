@@ -3,13 +3,25 @@
 Usage: python tests/server/server.py [port]   (default 8765, binds 127.0.0.1 only)
 """
 import argparse
+import gzip
 import hashlib
 import json
 import ssl
 import sys
 import time
+import zlib
 from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+def text_body(n):
+    """Deterministic, compressible text of exactly n bytes."""
+    out = bytearray()
+    i = 0
+    while len(out) < n:
+        out += ("line %d: %s\n" % (i, "lorem ipsum dolor sit amet " * (i % 7 + 1))).encode()
+        i += 1
+    return bytes(out[:n])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -142,6 +154,78 @@ class Handler(BaseHTTPRequestHandler):
             unit = bytes(range(256))
             data = (unit * (n // 256 + 1))[:n]
             self._send(200, data, "application/octet-stream", send_body=send_body)
+        elif path.startswith("/bench/"):
+            # /bench/<n>[?chunk=<size>]: n bytes, Content-Length framed or (with chunk) chunked in <size> pieces
+            n = int(path.rsplit("/", 1)[1])
+            chunk = int(parse_qs(parts.query).get("chunk", ["0"])[0])
+            block = memoryview(bytes(range(256)) * 256)       # 64 KB pattern, sliced without copying
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            if chunk:
+                self.send_header("Transfer-Encoding", "chunked")
+            else:
+                self.send_header("Content-Length", str(n))
+            self.end_headers()
+            if send_body:
+                left = n
+                while left > 0:
+                    k = min(left, chunk or len(block), len(block))
+                    if chunk:
+                        self.wfile.write(b"%x\r\n" % k)
+                    self.wfile.write(block[:k])
+                    if chunk:
+                        self.wfile.write(b"\r\n")
+                    left -= k
+                if chunk:
+                    self.wfile.write(b"0\r\n\r\n")
+        elif path.startswith(("/gzip/", "/deflate/", "/rawdeflate/", "/gzip-corrupt/", "/gzip-trunc/",
+                              "/gzip-badcrc/", "/gzip-multi/", "/negotiate/", "/gzip-twice/", "/br/")):
+            # /<coding>/<n>: n bytes of deterministic text, compressed; X-Plain-Length / X-Plain-Md5 describe the original
+            coding, n = path.strip("/").split("/")
+            plain = text_body(int(n))
+            extra = {"X-Plain-Length": str(len(plain)), "X-Plain-Md5": hashlib.md5(plain).hexdigest().upper(),
+                     "X-Custom": "kept"}
+            if coding == "negotiate":
+                accepted = [a.split(";")[0].strip() for a in (self.headers.get("Accept-Encoding") or "").split(",")]
+                coding = "gzip" if "gzip" in accepted else "identity"
+            if coding == "identity":
+                self._send(200, plain, "text/plain", extra=extra, send_body=send_body)
+                return
+            if coding == "gzip":
+                body = gzip.compress(plain, 6)
+            elif coding == "gzip-multi":
+                half = len(plain) // 2
+                body = gzip.compress(plain[:half]) + gzip.compress(plain[half:])
+                coding = "gzip"
+            elif coding == "gzip-twice":
+                body = gzip.compress(gzip.compress(plain))
+                extra["Content-Encoding"] = "gzip, gzip"
+                coding = "gzip"
+            elif coding == "deflate":
+                body = zlib.compress(plain, 6)
+            elif coding == "rawdeflate":
+                co = zlib.compressobj(6, zlib.DEFLATED, -15)
+                body = co.compress(plain) + co.flush()
+                coding = "deflate"
+            elif coding == "gzip-corrupt":
+                b = bytearray(gzip.compress(plain, 6))
+                b[len(b) // 2] ^= 0xFF
+                body = bytes(b)
+                coding = "gzip"
+            elif coding == "gzip-badcrc":
+                b = bytearray(gzip.compress(plain, 6))
+                b[-8] ^= 0x01
+                body = bytes(b)
+                coding = "gzip"
+            elif coding == "gzip-trunc":
+                body = gzip.compress(plain, 6)
+                body = body[:len(body) // 2]
+                coding = "gzip"
+            else:   # br: a coding the client never asks for and cannot decode
+                body = plain
+                coding = "br"
+            extra.setdefault("Content-Encoding", coding)
+            self._send(200, body, "text/plain; charset=utf-8", extra=extra, send_body=send_body)
         elif path.startswith("/slow/"):
             # /slow/<ms>: wait before answering at all
             time.sleep(int(path.rsplit("/", 1)[1]) / 1000.0)

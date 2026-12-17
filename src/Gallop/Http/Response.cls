@@ -14,6 +14,13 @@ class Gallop.Http.Response:
     define public property Headers      as HeaderCollection no-undo get. private set.
     define public property Body         as ByteBuffer       no-undo get. private set.
 
+    /* The headers exactly as received. Equal to Headers unless the body was decoded: then Headers is the
+       decoded view (Content-Encoding and Content-Length removed) and RawHeaders still has everything. */
+    define public property RawHeaders as HeaderCollection no-undo get. private set.
+
+    /* True when Gallop decompressed the body (gzip/deflate). */
+    define public property WasDecoded as logical no-undo get. private set.
+
     /* The URL that produced this response (the last one, after any redirects). */
     define public property Url as Url no-undo
         get.
@@ -29,7 +36,17 @@ class Gallop.Http.Response:
         assign StatusCode   = piStatus
                ReasonPhrase = pcReason
                Headers      = poHeaders
-               Body         = poBody.
+               Body         = poBody
+               RawHeaders   = poHeaders.
+    end constructor.
+
+    /* A decoded response: poHeaders is the decoded view, poRawHeaders what the server sent. */
+    constructor public Response(piStatus as integer, pcReason as character,
+                                poHeaders as HeaderCollection, poBody as ByteBuffer,
+                                poRawHeaders as HeaderCollection):
+        this-object(piStatus, pcReason, poHeaders, poBody).
+        assign RawHeaders = poRawHeaders
+               WasDecoded = true.
     end constructor.
 
     /* Body decoded using the Content-Type charset (UTF-8 when absent). */

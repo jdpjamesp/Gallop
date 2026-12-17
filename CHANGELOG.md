@@ -4,6 +4,10 @@ All notable changes to Gallop are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
+- Compression (phase 5): pure-ABL inflate for gzip/deflate responses (`Client:Decompress`, on by default; sends
+  `Accept-Encoding: gzip, deflate`), decoded-view `Response:Headers` with `RawHeaders`/`WasDecoded`, CRC-32/Adler-32/ISIZE
+  checks (`ChecksumLimit`), `MaxDecodedSize` bomb guard, `DecompressionError`/`DecodedSizeLimitError`. See `docs/COMPRESSION.md`.
+- Benchmark harness `bench/Benchmark.p` (Gallop vs stock `OpenEdge.Net` vs .NET `HttpClient`).
 - Project scaffolding (phase 0).
 - Cookies: opt-in `Client.Cookies` (`CookieJar`: host-only/Domain/Path/Secure/Max-Age/Expires, capped) and `Client.DefaultHeaders`.
 - Bodies and auth: `Json`, `Form`, `Multipart` and `File` bodies (the last two stream from disk), `Basic`/`Bearer`,

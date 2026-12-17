@@ -1,5 +1,6 @@
 /* Synchronous HTTP client with keep-alive connection reuse. */
 using Gallop.Http.ByteBuffer.
+using Gallop.Http.Compression.ContentDecoder.
 using Gallop.Http.Cookies.CookieJar.
 using Gallop.Http.Errors.ConnectError.
 using Gallop.Http.ProxyOptions.
@@ -34,6 +35,28 @@ class Gallop.Http.Client:
        whole seconds and values of 1-3 behave as about 2. Connecting is bounded separately by
        ConnectTimeout. */
     define public property ReadTimeout as integer no-undo initial 30
+        get.
+        set.
+
+    /* Ask for gzip/deflate and decompress such responses (Content-Encoding/Content-Length are then removed from
+       Response:Headers; Response:RawHeaders keeps them). Not applied when the request sets its own
+       Accept-Encoding: then you get exactly what the server sent. */
+    define public property Decompress as logical no-undo initial true
+        get.
+        set.
+
+    /* Largest decoded body, in bytes; bigger ones raise DecodedSizeLimitError (decompression-bomb guard). */
+    define public property MaxDecodedSize as int64 no-undo initial 536870912
+        get.
+        set.
+
+    /* Verify gzip CRC-32 / zlib Adler-32 of compressed bodies up to ChecksumLimit compressed bytes. Checking
+       costs about 1 us per decoded byte; the gzip length check and full structural validation always apply. */
+    define public property VerifyChecksum as logical no-undo initial true
+        get.
+        set.
+
+    define public property ChecksumLimit as int64 no-undo initial 262144
         get.
         set.
 
@@ -215,9 +238,17 @@ class Gallop.Http.Client:
     method private Response ExecuteOnce(poRequest as Request, pdtDeadline as datetime-tz):
         define variable oResp  as Response no-undo.
         define variable lRetry as logical  no-undo.
+        define variable lAuto  as logical  no-undo.
 
         define variable oSend as Request no-undo.
-        oSend = ForProxy(poRequest).
+        lAuto = Decompress and not poRequest:Headers:Has("Accept-Encoding").
+        oSend = poRequest.
+        if lAuto then
+        do:
+            oSend = CopyOf(poRequest).
+            oSend:Headers:Add("Accept-Encoding", "gzip, deflate").
+        end.
+        oSend = ForProxy(oSend).
         oResp = Attempt(oSend, pdtDeadline, output lRetry).
         if lRetry then
         do:
@@ -225,7 +256,42 @@ class Gallop.Http.Client:
             Pool:CloseIdle(HopHost(oSend), HopPort(oSend), HopSecure(oSend)).
             oResp = Attempt(oSend, pdtDeadline, output lRetry).
         end.
+        if lAuto then return Decoded(oResp).
         return oResp.
+    end method.
+
+    /* The response with its body decompressed, when it carries a Content-Encoding we understand. */
+    method private Response Decoded(poResp as Response):
+        define variable cCoding  as character      no-undo.
+        define variable oDecoder as ContentDecoder no-undo.
+        define variable oBody    as ByteBuffer     no-undo.
+        define variable oView    as HeaderCollection no-undo.
+        define variable oOld     as ByteBuffer     no-undo.
+        define variable i        as integer        no-undo.
+        define variable cName    as character      no-undo.
+
+        cCoding = poResp:Headers:Get("Content-Encoding").
+        if cCoding = ? or poResp:Body:Size = 0 then return poResp.
+        oDecoder = new ContentDecoder().
+        assign oDecoder:MaxOutput      = MaxDecodedSize
+               oDecoder:VerifyChecksum = VerifyChecksum
+               oDecoder:ChecksumLimit  = ChecksumLimit.
+        do on error undo, throw:
+            if not oDecoder:CanDecode(cCoding) then return poResp.
+            oBody = oDecoder:Decode(poResp:Body, cCoding).
+            oView = new HeaderCollection().
+            do i = 1 to poResp:Headers:Count:
+                cName = poResp:Headers:NameAt(i).
+                if lookup(lc(cName), "content-encoding,content-length") > 0 then next.
+                oView:Add(cName, poResp:Headers:ValueAt(i)).
+            end.
+            oOld = poResp:Body.
+            delete object oOld.            /* the compressed bytes are no longer needed */
+            return new Response(poResp:StatusCode, poResp:ReasonPhrase, oView, oBody, poResp:Headers).
+            finally:
+                delete object oDecoder.
+            end finally.
+        end.
     end method.
 
     /* The request as it goes on the wire: through the proxy (absolute-form + Proxy-Authorization) when one applies. */

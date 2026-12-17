@@ -5,6 +5,8 @@ using OpenEdge.Core.Assert.
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.Body.MultipartBody.
 using Gallop.Http.Client.
+using Gallop.Http.Compression.Crc32.
+using Gallop.Http.Compression.Inflater.
 using Gallop.Http.Cookies.CookieJar.
 using Gallop.Http.ProxyOptions.
 using Gallop.Http.RequestBuilder.
@@ -422,6 +424,72 @@ class Gallop.Http.LeakTest:
         define variable iBase as int64 no-undo.
         iBase = ByteBuffer:AllocatedBytes.
         BodyProxyWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
+    /* ---- decompression ---- */
+
+    method private void InflateWorkout():
+        define variable oInf  as Inflater   no-undo.
+        define variable oOut  as ByteBuffer no-undo.
+        define variable oFake as FakeTransport no-undo.
+        define variable oResp as Response   no-undo.
+        define variable cGz   as character  no-undo.
+        define variable cBad  as character  no-undo.
+        define variable i     as integer    no-undo.
+        cGz  = "1F8B08000000000002FFCB48CDC9C957C8C04E0200F6D253381D000000".
+        cBad = "1F8B08000000000002FFCB48CDC9C957C8C04E0200F7D253381D000000".
+        oInf = new Inflater().
+        do i = 1 to 3:
+            oOut = oInf:Gunzip(Bytes:BufferFromHex(cGz)).                 /* success */
+            oInf:MaxOutput = 10.
+            do on error undo, leave:                                       /* size limit */
+                oInf:Gunzip(Bytes:BufferFromHex(cGz)).
+                catch e1 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            oInf:MaxOutput = 536870912.
+            do on error undo, leave:                                       /* bad checksum */
+                oInf:Gunzip(Bytes:BufferFromHex(cBad)).
+                catch e2 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            do on error undo, leave:                                       /* not gzip at all */
+                oInf:Zlib(Bytes:BufferFromHex(cGz)).
+                catch e3 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+        end.
+        delete object oInf.
+
+        /* through the client: decoded, corrupt, and over the limit */
+        oFake = new FakeTransport().
+        oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Encoding: gzip" + cCrLf + "Content-Length: " + string(length(cGz) / 2) + cCrLf + cCrLf).
+        oFake:EnqueueHex(cGz).
+        oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
+        oFake = new FakeTransport().
+        oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Encoding: gzip" + cCrLf + "Content-Length: " + string(length(cBad) / 2) + cCrLf + cCrLf).
+        oFake:EnqueueHex(cBad).
+        do on error undo, leave:
+            new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
+            catch e4 as Progress.Lang.Error:
+                /* expected */
+            end catch.
+        end.
+    end method.
+
+    @Test.
+    method public void DecompressionLeaksNothingOnSuccessOrFailure():
+        define variable iBase as int64 no-undo.
+        Crc32:ReleaseTables().                    /* the shared checksum tables are an explicit session cache */
+        iBase = ByteBuffer:AllocatedBytes.
+        InflateWorkout().
+        Assert:IsTrue(Crc32:TablesBuilt()).
+        Assert:Equals(iBase + 66560, ByteBuffer:AllocatedBytes).   /* only the tables remain */
+        Crc32:ReleaseTables().
         AssertNoLeak(iBase).
     end method.
 
