@@ -7,6 +7,7 @@ All notable changes to Gallop are documented here. Format follows
 
 ## [0.1.0] - 2026-12-17
 - First release. `Gallop.Version`, `build/build-release.ps1` (r-code `.pl` + zip), `examples/`, README quick start.
+- Linux support, tested on OpenEdge 12.8.12 for Linux (Docker harness in `tests/docker/`). Fixed: refused connects raised a STOP, and relative upload paths were searched on the PROPATH only.
 - Debug tracing: `Client:Trace` (`ITraceWriter`; `FileTraceWriter`, `LogManagerTraceWriter`), `TraceBodies`, `TraceBodyLimit`, `RedactedHeaders`. See `docs/TRACING.md`.
 - Reverse-proxy hardening: `Keep-Alive: timeout=N, max=M` limits pooled-connection lifetime; identical duplicate `Content-Length` accepted, conflicting values rejected; obsolete folded header lines joined; reverse-proxy test pass.
 - Compression (phase 5): pure-ABL inflate for gzip/deflate responses (`Client:Decompress`, on by default; sends

@@ -13,8 +13,21 @@ class Gallop.Http.Body.FileBody implements IBodySource:
     define public property ContentLength as int64 no-undo get. private set.
     define public property ContentType as character no-undo initial "application/octet-stream" get. set.
 
-    constructor public FileBody(pcPath as character):
+    /* Resolves an upload path and leaves FILE-INFO pointing at it. A relative path means relative to the working
+       directory: on Linux a bare name such as "data.json" would otherwise be searched on the PROPATH only. */
+    method public static character Locate(pcPath as character):
+        if pcPath <> ? and pcPath <> "" and not (pcPath begins "/" or pcPath begins "~\" or pcPath begins "./"
+                                                 or pcPath begins "../" or pcPath begins ".~\" or substring(pcPath, 2, 1) = ":") then
+        do:
+            file-info:file-name = "./" + pcPath.
+            if file-info:full-pathname <> ? then return file-info:full-pathname.
+        end.
         file-info:file-name = pcPath.
+        return file-info:full-pathname.
+    end method.
+
+    constructor public FileBody(pcPath as character):
+        Locate(pcPath).
         if file-info:full-pathname = ? or index(file-info:file-type, "F") = 0 then
             undo, throw new InvalidRequestError(substitute("Upload file not found: &1", pcPath)).
         cPath = file-info:full-pathname.

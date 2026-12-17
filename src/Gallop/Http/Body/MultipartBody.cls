@@ -1,4 +1,5 @@
 /* multipart/form-data body made of text fields and files. Files are streamed from disk, not loaded. */
+using Gallop.Http.Body.FileBody.
 using Gallop.Http.Body.IBodySource.
 using Gallop.Http.Body.MultipartBody.
 using Gallop.Http.ByteBuffer.
@@ -79,7 +80,7 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
         define variable cFull as character no-undo.
         define variable cLeaf as character no-undo.
         NotSealed().
-        file-info:file-name = pcPath.
+        FileBody:Locate(pcPath).
         if file-info:full-pathname = ? or index(file-info:file-type, "F") = 0 then
             undo, throw new InvalidRequestError(substitute("Upload file not found: &1", pcPath)).
         cFull = file-info:full-pathname.

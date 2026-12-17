@@ -66,6 +66,14 @@ class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
             undo, throw new ConnectError(substitute("Could not connect to &1:&2 (refused, unreachable, or no answer within &3 ms)",
                                                     pcHost, piPort, (if iConnectMs > 0 then iConnectMs else 42000))).
         end.
+        if not plSecure and not hSocket:connected() then
+        do:
+            /* On Linux a connect with -clientConnectTimeout reports success for a refused or unreachable port;
+               only connected() tells. Without this the first write raises a STOP. */
+            Close().
+            undo, throw new ConnectError(substitute("Could not connect to &1:&2 (refused, unreachable, or no answer within &3 ms)",
+                                                    pcHost, piPort, (if iConnectMs > 0 then iConnectMs else 42000))).
+        end.
         if plSecure and not hSocket:connected() then
         do:
             /* OpenEdge reports success but the server dropped the handshake, as a server that
