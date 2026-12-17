@@ -64,8 +64,9 @@ License choice; repo private vs public; minimum OpenEdge version supported (assu
 - Keep the code path-agnostic from day one: use `/` in paths, `os-getenv`, no Windows-only calls, no CRLF assumptions in source (`.gitattributes` with `* text=auto`, `*.cls eol=lf`).
 - Test server and TLS fixtures run in containers (`docker-compose` under `tests/docker/`); the OpenEdge test runner image is added later. Until then Windows is the reference platform.
 
-### Release build (.pl containing the library only)
-- `build/build-release.ps1`: compiles `src/` only (never `tests/`, `bench/`), then `prolib` into `Gallop-<version>.pl` (r-code) plus a source `.pl`/zip for reference. Tests are excluded by construction because only `src/` is passed in.
-- Caveat: r-code is tied to the OpenEdge release, and GitHub-hosted runners have no OpenEdge. So: the build script runs locally (or on a self-hosted runner / Docker image with OE licence) and produces one `.pl` per supported OE version (e.g. 12.2, 12.8).
-- GitHub side: a workflow triggered by a `v*` tag that (a) lints the repo, checks version matches the tag and checks no tests/mcp files are in the artefact list, and (b) attaches the prebuilt `.pl` files to a GitHub Release. If a self-hosted runner is not available, the workflow just publishes the `.pl` files uploaded by `gh release create vX.Y.Z build/out/*.pl`, which the release script wraps.
+### Release build (source-only .pl)
+- We ship **source**, not r-code, so there is no compile step and no per-OpenEdge-version build. One `Gallop-<version>.pl` works everywhere the source is valid.
+- `build/build-release.ps1`: runs `prolib` over `src/` only (never `tests/`, `bench/`, `build/`) to produce `Gallop-<version>.pl`, plus a zip of the same source for people who prefer a PROPATH directory. Tests are excluded by construction because only `src/` is passed in.
+- Caveat to document in the README: source in a library is compiled on first use by the AVM, which needs a compiler licence on the machine (full development licence, not runtime-only), and costs start-up time per session. Users who only have runtime licences must compile it themselves into r-code. We could later offer a `compile.p` helper script for that.
+- `prolib` is the only OpenEdge dependency, and it ships with every install; GitHub-hosted runners don't have it. So the `.pl` is built locally and uploaded with `gh release create vX.Y.Z build/out/*`, wrapped in `build/release.ps1`. A tag-triggered workflow still runs checks on GitHub (version matches tag, no tests/mcp files in `src/`, CHANGELOG entry present).
 - Versioning: SemVer, version held in one place (`src/Gallop/Version.cls`), changelog in `CHANGELOG.md`.
