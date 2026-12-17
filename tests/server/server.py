@@ -2,7 +2,9 @@
 
 Usage: python tests/server/server.py [port]   (default 8765, binds 127.0.0.1 only)
 """
+import argparse
 import json
+import ssl
 import sys
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -14,6 +16,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):  # keep test output quiet
         pass
+
+    def setup(self):
+        super().setup()
+        # TLS handshake happens here, in the per-connection thread, so a bad client cannot stall the server
+        if isinstance(self.request, ssl.SSLSocket):
+            self.request.settimeout(10)
+            self.request.do_handshake()
+            self.request.settimeout(None)
 
     def _wants_close(self):
         return "close" in (self.headers.get("Connection") or "").lower()
@@ -80,6 +90,16 @@ class Handler(BaseHTTPRequestHandler):
             self._redirect(302, "/cookie/echo", extra_cookie=path.split("/cookie/set/", 1)[1] + "; Path=/")
         elif path == "/cookie/echo":
             self._send(200, (self.headers.get("Cookie") or "").encode(), send_body=send_body)
+        elif path == "/tls-info":
+            sock = self.request
+            if isinstance(sock, ssl.SSLSocket):
+                peer = sock.getpeercert()
+                subject = dict(x[0] for x in peer["subject"]) if peer else None
+                info = {"tls": True, "version": sock.version(), "cipher": sock.cipher()[0],
+                        "sni": getattr(sock, "gallop_sni", None), "clientCert": subject}
+            else:
+                info = {"tls": False}
+            self._send(200, json.dumps(info).encode(), "application/json", send_body=send_body)
         elif path == "/hello":
             self._send(200, b"hello", send_body=send_body)
         elif path == "/echo":
@@ -163,9 +183,43 @@ class QuietServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def handle_error(self, request, client_address):
-        pass  # clients aborting on purpose (timeout tests) are not interesting
+        pass  # clients aborting on purpose (timeout / TLS-failure tests) are not interesting
+
+
+VERSIONS = {"1.0": ssl.TLSVersion.TLSv1, "1.1": ssl.TLSVersion.TLSv1_1,
+            "1.2": ssl.TLSVersion.TLSv1_2, "1.3": ssl.TLSVersion.TLSv1_3}
+
+
+def make_tls_context(args):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(args.tls)
+    ctx.minimum_version = VERSIONS[args.min]
+    ctx.maximum_version = VERSIONS[args.max]
+    if VERSIONS[args.min] < ssl.TLSVersion.TLSv1_2:
+        ctx.set_ciphers("ALL:@SECLEVEL=0")          # legacy protocols need the lowest security level
+    if args.ciphers:
+        ctx.set_ciphers(args.ciphers)
+    if args.client_ca:
+        ctx.load_verify_locations(args.client_ca)
+        ctx.verify_mode = ssl.CERT_REQUIRED
+
+    def remember_sni(sock, name, _ctx):
+        sock.gallop_sni = name
+    ctx.sni_callback = remember_sni
+    return ctx
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    QuietServer(("127.0.0.1", port), Handler).serve_forever()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("port", nargs="?", type=int, default=8765)
+    ap.add_argument("--tls", help="PEM file holding certificate chain + private key; serves HTTPS")
+    ap.add_argument("--min", default="1.2", choices=VERSIONS)
+    ap.add_argument("--max", default="1.3", choices=VERSIONS)
+    ap.add_argument("--ciphers")
+    ap.add_argument("--client-ca", help="require a client certificate signed by this CA")
+    args = ap.parse_args()
+    server = QuietServer(("127.0.0.1", args.port), Handler)
+    if args.tls:
+        server.socket = make_tls_context(args).wrap_socket(server.socket, server_side=True,
+                                                           do_handshake_on_connect=False)
+    server.serve_forever()

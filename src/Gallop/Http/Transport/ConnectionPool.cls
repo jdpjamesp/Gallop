@@ -1,6 +1,7 @@
 /* Keeps idle keep-alive connections, keyed by host:port:scheme, so later requests skip the TCP/TLS
    handshake. Idle connections are bounded per host and expire. Not thread-safe (ABL sessions are
    single-threaded). */
+using Gallop.Http.Tls.TlsOptions.
 using Gallop.Http.Transport.ISocketTransport.
 using Gallop.Http.Transport.ITransportFactory.
 
@@ -30,6 +31,10 @@ class Gallop.Http.Transport.ConnectionPool:
     define public property IdleTimeoutMs as int64 no-undo initial 30000
         get.
         set.
+
+    /* Applied to every transport this pool creates. Secure connections are pooled per Tls fingerprint. */
+    define public property Tls as TlsOptions no-undo get. set.
+    define public property ConnectTimeoutMs as integer no-undo initial 0 get. set.
 
     constructor public ConnectionPool(poFactory as ITransportFactory):
         oFactory = poFactory.
@@ -67,6 +72,7 @@ class Gallop.Http.Transport.ConnectionPool:
 
         oT = oFactory:Create().
         do on error undo, throw:
+            oT:Configure(Tls, ConnectTimeoutMs).
             oT:Connect(pcHost, piPort, plSecure).
             catch e as Progress.Lang.Error:
                 oT:Close().
@@ -130,7 +136,7 @@ class Gallop.Http.Transport.ConnectionPool:
     end method.
 
     method private character KeyOf(pcHost as character, piPort as integer, plSecure as logical):
-        return lc(pcHost) + ":" + string(piPort) + (if plSecure then ":s" else ":p").
+        return lc(pcHost) + ":" + string(piPort) + (if plSecure then ":s" + (if valid-object(Tls) then Tls:Fingerprint() else "") else ":p").
     end method.
 
 end class.

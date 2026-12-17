@@ -28,11 +28,32 @@ class Gallop.Http.Client:
         set.
 
     /* Longest wait for data on a connection, in whole seconds (0 = unlimited). ABL socket timeouts are
-       whole seconds and values of 1-3 behave as about 2. Connecting has no timeout of its own: ABL
-       blocking sockets cannot bound it, so it ends when the operating system gives up. */
+       whole seconds and values of 1-3 behave as about 2. Connecting is bounded separately by
+       ConnectTimeout. */
     define public property ReadTimeout as integer no-undo initial 30
         get.
         set.
+
+    /* Idle-connection settings (MaxIdlePerHost, IdleTimeoutMs). */
+    define public property Pool as ConnectionPool no-undo
+        get.
+        private set.
+
+    /* Longest a connect (including the TLS handshake) may take, in milliseconds; 0 = OpenEdge default (~40 s). */
+    define public property ConnectTimeout as integer no-undo initial 10000
+        get.
+        set(piMs as integer):
+            ConnectTimeout = piMs.
+            if valid-object(Pool) then Pool:ConnectTimeoutMs = piMs.
+        end set.
+
+    /* TLS settings for https URLs (protocols, ciphers, client certificate, host verification...). */
+    define public property Tls as Gallop.Http.Tls.TlsOptions no-undo
+        get.
+        set(poTls as Gallop.Http.Tls.TlsOptions):
+            Tls = poTls.
+            if valid-object(Pool) then Pool:Tls = poTls.
+        end set.
 
     /* Deadline for one Execute call including redirects, in whole seconds (0 = none). Checked between
        reads, so it can overrun by up to one read wait. */
@@ -61,17 +82,14 @@ class Gallop.Http.Client:
         get.
         set.
 
-    /* Idle-connection settings (MaxIdlePerHost, IdleTimeoutMs). */
-    define public property Pool as ConnectionPool no-undo
-        get.
-        private set.
-
     constructor public Client():
         this-object(new SocketTransportFactory()).
     end constructor.
 
     constructor public Client(poFactory as ITransportFactory):
         Pool = new ConnectionPool(poFactory).
+        Pool:ConnectTimeoutMs = ConnectTimeout.
+        Tls = new Gallop.Http.Tls.TlsOptions().
         DefaultHeaders = new HeaderCollection().
     end constructor.
 

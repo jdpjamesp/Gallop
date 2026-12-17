@@ -15,7 +15,7 @@ Decisions: name **Gallop** (package root `Gallop.*`, repo `Gallop`); v1 = full-f
 - `Client` (facade) / `ClientBuilder` – timeouts, TLS opts, proxy, redirects, pooling, default headers.
 - `Request` / `RequestBuilder` (fluent: Get/Post/Put/Patch/Delete/Head/Options), `Response` (status, headers, body accessors: `AsLongchar`, `AsJson`, `AsMemptr`, `SaveToFile`).
 - `Transport/Connection` – wraps the socket handle; `ConnectionPool` for keep-alive keyed by host:port:tls.
-- `Transport/Tls` – protocol selection (`SSL-PROTOCOL`/session `SSL-*` options: try highest first with TLS1.3→1.0 fallback, configurable min version), SNI, cert-store/verify-hostname, client certs, clear diagnostics for 9318 errors.
+- `Transport/Tls` – protocol selection (`SSL-PROTOCOL`/session `SSL-*` options: TLS 1.2/1.3 only - OpenEdge 12.8 client sockets reject 1.0/1.1), SNI, cert-store/verify-hostname, client certs, clear diagnostics for 9318 errors.
 - `Wire/RequestWriter`, `Wire/ResponseParser` – hand-written incremental parser: status line, headers, Content-Length, chunked, read-until-close; gzip/deflate via a pure-ABL inflate (the one hard part; fallback: send `Accept-Encoding: identity` by default until inflate lands).
 - `Body/*` – JSON, text, form-urlencoded, multipart, file/stream bodies (stream uploads from file in blocks).
 - `Auth/*` – Basic, Bearer, custom header; `Cookies/CookieJar`; redirect policy; `Proxy` (HTTP CONNECT).
@@ -33,7 +33,7 @@ Decisions: name **Gallop** (package root `Gallop.*`, repo `Gallop`); v1 = full-f
 0. **Repo setup**: `git init` in `c:\dev\HTTPClient`; standard Visual Studio-less ABL `.gitignore` (`*.r`, `*.rcode`, `*.pf` local, `*.lg`, `.builder/`, `.vscode/` local settings, `*.log`, `*.tmp`, `propath` artifacts) **plus `mcp.json`, `.mcp.json`, `mcp.json.bak`/`mcp.json.*.bak`, `*.bak`**; verify with `git status` that no token file is staged; README, LICENSE (MIT, confirm), `openedge-project.json`; `gh repo create Gallop --private` (public after review). Confirm with user before pushing.
 1. **Core skeleton + plain HTTP**: Request/Response, writer, parser (Content-Length), sync GET/POST against a local test server (Python `http.server`/httpbin container).
 2. **Chunked, keep-alive, redirects, timeouts, headers/cookies**.
-3. **TLS**: https, SNI, version negotiation matrix test vs. servers pinned to 1.0/1.1/1.2/1.3 (`openssl s_server`), hostname verification, client certs.
+3. **TLS**: https, SNI, version negotiation matrix test vs. servers pinned to 1.2/1.3 (1.0/1.1-only servers must give a typed error) (`openssl s_server`), hostname verification, client certs.
 4. **Bodies & auth**: JSON, form, multipart, file streaming, Basic/Bearer, proxy.
 5. **Compression** (inflate in ABL) and perf tuning against benchmark.
 6. **Docs, examples, release** (tag v0.1.0, GitHub Actions can't run OpenEdge → document manual test run).
@@ -44,7 +44,7 @@ Decisions: name **Gallop** (package root `Gallop.*`, repo `Gallop`); v1 = full-f
 ## Verification
 - ABLUnit suite run via `_progres -b` / `prowin` with `ABLUnitCore`, covering parser edge cases (split chunk boundaries, bad headers, partial reads).
 - Integration tests against local server for each verb/body/auth/redirect/cookie case.
-- TLS matrix: `openssl s_server -tls1 / -tls1_1 / -tls1_2 / -tls1_3`, expired/self-signed/hostname-mismatch certs expect typed errors.
+- TLS matrix: Python `ssl` test server pinned per version, expired/self-signed/hostname-mismatch certs expect typed errors.
 - Benchmark: Gallop must beat stock client on ≥1 MB bodies; record numbers in README.
 - `git status`/`git ls-files | grep -i mcp` returns nothing before first push.
 
@@ -70,3 +70,19 @@ License choice; repo private vs public; minimum OpenEdge version supported: **de
 - Caveat to document in the README: source in a library is compiled on first use by the AVM, which needs a compiler licence on the machine (full development licence, not runtime-only), and costs start-up time per session. Users who only have runtime licences must compile it themselves into r-code. We could later offer a `compile.p` helper script for that.
 - `prolib` is the only OpenEdge dependency, and it ships with every install; GitHub-hosted runners don't have it. So the `.pl` is built locally and uploaded with `gh release create vX.Y.Z build/out/*`, wrapped in `build/release.ps1`. A tag-triggered workflow still runs checks on GitHub (version matches tag, no tests/mcp files in `src/`, CHANGELOG entry present).
 - Versioning: SemVer, version held in one place (`src/Gallop/Version.cls`), changelog in `CHANGELOG.md`.
+
+## Reverse-proxy compatibility (requirement, from user feedback)
+Someone reported that `OpenEdge.Net.HttpClient` struggles with reverse proxies (nginx, HAProxy, Apache, Traefik, cloud load balancers). Gallop must work behind them. Add a "reverse proxy" test pass (extend `tests/server/server.py` or add a proxy fixture) covering at least:
+- HTTP/1.0 and HTTP/1.1 responses from proxies; `Connection: close` / `keep-alive` / `Keep-Alive: timeout=N` handling (drop pooled connections the proxy will close; retry idempotent requests).
+- Chunked and `Transfer-Encoding` bodies with trailers; responses with no body (204/304/HEAD); `Content-Length` + chunked precedence.
+- 502/503/504 and proxy error pages (HTML bodies), 100-continue and `Expect` handling, `Via`/`X-Forwarded-*` untouched.
+- Correct `Host` header (including non-default port), relative and absolute `Location` redirects, redirects rewritten by the proxy, path prefixes (`/app/...`).
+- TLS termination at the proxy (SNI to the proxy host, wildcard/SAN certs), https->http redirects.
+- Idle timeouts: proxy closing an idle keep-alive socket between requests must not surface as an error.
+
+## Headers are never silently dropped (requirement, from community feedback)
+Community feedback: `OpenEdge.Net.HttpClient` ignores most headers by default. Gallop must not. Rules:
+- Every header the caller sets on a request is sent verbatim (name case preserved, multiple values kept, order preserved); only CR/LF injection is refused. Gallop adds only what HTTP requires (`Host`, `Content-Length`/`Transfer-Encoding`, `Connection`) and never overrides a caller-set value for these.
+- Every response header is kept on `Response:Headers`, including duplicates (e.g. `Set-Cookie`), unusual and `X-*` headers; none are filtered or interpreted away.
+- Default headers (`Client:DefaultHeaders`) apply to every request, including redirected ones (credentials dropped cross-origin only).
+- Add tests: a request with many custom/standard headers arrives intact at `/echo`; response headers incl. duplicates round-trip.

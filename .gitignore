@@ -43,3 +43,6 @@ lbi*
 rcd*
 srt*
 DBI*
+
+# generated TLS fixtures
+tests/tls/out/

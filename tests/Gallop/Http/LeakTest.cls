@@ -316,4 +316,55 @@ class Gallop.Http.LeakTest:
         AssertNoLeak(iBase).
     end method.
 
+    /* ---- TLS: success, every failure kind, close, and abandoned pooled connections ---- */
+
+    method private void TlsWorkout():
+        define variable oClient as Client no-undo.
+        define variable oResp   as Response no-undo.
+        define variable i       as integer  no-undo.
+        define variable iPort   as integer  no-undo.
+        define variable cHost   as character no-undo.
+        cHost = os-getenv("GALLOP_TLS_HOST").
+        if cHost = ? or cHost = "" then cHost = "localhost".
+        do i = 1 to 5:
+            oClient = new Client().
+            oResp = oClient:Execute(RequestBuilder:Get(substitute("https://&1:8443/hello", cHost)):Build()).
+            oResp = oClient:Execute(RequestBuilder:Get(substitute("https://&1:8443/bytes/100000", cHost)):Build()).
+            Assert:Equals(100000, integer(oResp:Body:Size)).
+            /* each failure kind: expired, wrong host, self-signed, legacy-only, plain port, bad option */
+            do iPort = 8446 to 8449:
+                do on error undo, leave:
+                    oClient:Execute(RequestBuilder:Get(substitute("https://&1:&2/hello", cHost, iPort)):Build()).
+                    catch e1 as Progress.Lang.Error:
+                        /* expected */
+                    end catch.
+                end.
+            end.
+            do on error undo, leave:
+                oClient:Execute(RequestBuilder:Get(replace(cBase, "http://", "https://") + "/hello"):Build()).
+                catch e2 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            oClient:Tls:Protocols = "TLSv1.0".
+            do on error undo, leave:
+                oClient:Execute(RequestBuilder:Get(substitute("https://&1:8443/hello", cHost)):Build()).
+                catch e3 as Progress.Lang.Error:
+                    /* expected: configuration error */
+                end catch.
+            end.
+            /* a client abandoned with a pooled TLS connection must release it */
+            oClient:Tls:Protocols = "".
+            oResp = oClient:Execute(RequestBuilder:Get(substitute("https://&1:8443/hello", cHost)):Build()).
+        end.
+    end method.
+
+    @Test.
+    method public void TlsSuccessAndEveryFailurePathLeakNothing():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        TlsWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
 end class.

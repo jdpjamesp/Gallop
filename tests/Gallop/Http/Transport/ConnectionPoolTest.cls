@@ -1,6 +1,7 @@
 using OpenEdge.Core.Assert.
 using Gallop.Http.Support.FakeNetwork.
 using Gallop.Http.Support.FakeTransport.
+using Gallop.Http.Tls.TlsOptions.
 using Gallop.Http.Transport.ConnectionPool.
 using Gallop.Http.Transport.ISocketTransport.
 
@@ -160,6 +161,40 @@ class Gallop.Http.Transport.ConnectionPoolTest:
         oT = oPool:Acquire("h", 80, false, output lR).
         Assert:IsTrue(lR).
         Assert:IsTrue(oT = oT2).
+    end method.
+
+    @Test.
+    method public void PoolPassesTlsOptionsAndConnectTimeoutToNewTransports():
+        define variable oFake   as FakeTransport    no-undo.
+        define variable oTls    as TlsOptions       no-undo.
+        define variable oT      as ISocketTransport no-undo.
+        define variable lReused as logical          no-undo.
+        oFake = oNet:Add().
+        oTls = new TlsOptions().
+        oPool:Tls = oTls.
+        oPool:ConnectTimeoutMs = 1500.
+        oT = oPool:Acquire("example.com", 443, true, output lReused).
+        Assert:IsTrue(oFake:ConfiguredTls = oTls).
+        Assert:Equals(1500, oFake:ConfiguredConnectTimeoutMs).
+    end method.
+
+    @Test.
+    method public void SecureConnectionsAreNotSharedAcrossDifferentTlsSettings():
+        define variable oA      as FakeTransport    no-undo.
+        define variable oB      as FakeTransport    no-undo.
+        define variable oT      as ISocketTransport no-undo.
+        define variable oTls    as TlsOptions       no-undo.
+        define variable lReused as logical          no-undo.
+        oA = oNet:Add().
+        oB = oNet:Add().
+        oT = oPool:Acquire("example.com", 443, true, output lReused).
+        oPool:Release("example.com", 443, true, oT, true).
+        oTls = new TlsOptions().
+        oTls:VerifyHost = false.
+        oPool:Tls = oTls.
+        oT = oPool:Acquire("example.com", 443, true, output lReused).
+        Assert:IsFalse(lReused).         /* the verifying connection must not serve a non-verifying client */
+        Assert:IsTrue(oT = cast(oB, ISocketTransport)).
     end method.
 
 end class.

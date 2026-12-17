@@ -15,11 +15,33 @@ mkdir -p ablunit
 PORT="${GALLOP_TEST_PORT:-8765}"
 python tests/server/server.py "$PORT" &
 SERVER_PID=$!
-trap 'kill $SERVER_PID 2>/dev/null' EXIT
+PIDS="$SERVER_PID"
+
+# TLS fixtures (certificates are generated on first use; needs openssl 3.4+).
+[ -f tests/tls/out/server.pem ] || bash tests/tls/gen-certs.sh >/dev/null
+T=tests/tls/out
+tls() { python -W ignore tests/server/server.py "$@" & PIDS="$PIDS $!"; }
+tls 8443 --tls $T/server.pem                                   # TLS 1.2 + 1.3
+tls 8444 --tls $T/server.pem --min 1.3 --max 1.3               # 1.3 only
+tls 8445 --tls $T/server.pem --min 1.2 --max 1.2               # 1.2 only
+tls 8446 --tls $T/server.pem --min 1.0 --max 1.1               # legacy only (unsupported by OpenEdge)
+tls 8447 --tls $T/expired.pem
+tls 8448 --tls $T/wronghost.pem
+tls 8449 --tls $T/selfsigned.pem
+tls 8450 --tls $T/server.pem --client-ca $T/ca.pem             # mutual TLS
+export GALLOP_TLS_HOST=localhost
+export GALLOP_TLS_CLIENT_PEM="$(pwd -W)/tests/tls/out/client.pem"
+trap 'kill $PIDS 2>/dev/null' EXIT
 export GALLOP_TEST_SERVER="http://127.0.0.1:$PORT"
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   python -c "import socket,sys; socket.create_connection(('127.0.0.1',$PORT),0.5)" 2>/dev/null && break
   sleep 0.3
+done
+for p in 8443 8450; do
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    python -c "import socket; socket.create_connection(('127.0.0.1',$p),0.5)" 2>/dev/null && break
+    sleep 0.3
+  done
 done
 TESTS=""
 for t in "$@"; do TESTS="$TESTS{\"test\":\"$t\"},"; done
@@ -31,7 +53,7 @@ cat > ablunit/ablunit.json <<JSON
 JSON
 rm -f ablunit/results.xml
 export PROPATH="$(dirname "$CORE");src;tests;$DLC/gui/netlib/OpenEdge.Net.pl"
-MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -p "$CORE" -T ablunit -cpinternal utf-8 -cpstream utf-8 -param "CFG=ablunit/ablunit.json ALIASES= ATTR_ABLUNIT_EVENT_FILE=ablunit/updates.log" | grep -v '^ABLUNIT_STATUS={"action":"\(TEST_\|COMPLETE\)'
+MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -p "$CORE" -T ablunit -certstorepath "$(pwd -W)/tests/tls/out/trust" -cpinternal utf-8 -cpstream utf-8 -param "CFG=ablunit/ablunit.json ALIASES= ATTR_ABLUNIT_EVENT_FILE=ablunit/updates.log" | grep -v '^ABLUNIT_STATUS={"action":"\(TEST_\|COMPLETE\)'
 [ -f ablunit/results.xml ] || { echo "No results.xml - see ablunit/updates.log"; exit 2; }
 python - <<'PY'
 import xml.etree.ElementTree as E

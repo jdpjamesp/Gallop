@@ -2,12 +2,12 @@
 
 A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 
-**Status:** pre-alpha. Plain-HTTP/1.1 works: all verbs, text/JSON bodies, `Content-Length`, chunked and read-until-close responses, keep-alive connection pooling, redirects, read/total timeouts, cookies and default headers. HTTPS/TLS, multipart/form/file bodies, auth helpers, proxy and gzip are still to come. See [PLAN.md](PLAN.md).
+**Status:** pre-alpha. Plain-HTTP/1.1 and https (TLS 1.2/1.3, see [docs/TLS.md](docs/TLS.md)) work: all verbs, text/JSON bodies, `Content-Length`, chunked and read-until-close responses, keep-alive connection pooling, redirects, read/total timeouts, cookies and default headers. HTTPS/TLS, multipart/form/file bodies, auth helpers, proxy and gzip are still to come. See [PLAN.md](PLAN.md).
 
 ## Goals
 - 100% ABL: no .NET, no Java, nothing extra to deploy.
 - Fast on large payloads (the main weakness of `OpenEdge.Net.HttpClient`).
-- Reliable TLS 1.0 - 1.3 negotiation with clear error diagnostics.
+- Reliable TLS 1.2 / 1.3 (the versions OpenEdge client sockets support) with SNI, typed certificate errors and easy CA-store handling.
 - Feature complete for REST: all verbs, JSON/text/binary/form/multipart bodies, chunked and gzip responses, redirects, auth, proxy, cookies, keep-alive, timeouts.
 - Developed test-first with ABLUnit.
 

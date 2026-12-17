@@ -3,6 +3,7 @@
    ASCII chunks only. Doubles as its own factory. */
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.Errors.TimeoutError.
+using Gallop.Http.Tls.TlsOptions.
 using Gallop.Http.Transport.ISocketTransport.
 using Gallop.Http.Transport.ITransportFactory.
 
@@ -31,6 +32,10 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
     /* simulated network latency: each Read first pauses this long (seconds) */
     define public property ReadDelaySeconds as decimal no-undo get. set.
 
+    /* what Configure() last received */
+    define public property ConfiguredTls as TlsOptions no-undo get. private set.
+    define public property ConfiguredConnectTimeoutMs as integer no-undo initial -1 get. private set.
+
     constructor public FakeTransport():
         Sent = new ByteBuffer().
     end constructor.
@@ -52,6 +57,11 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
 
     method public void SetReadTimeout(piSeconds as integer):
         ReadTimeoutSeconds = piSeconds.
+    end method.
+
+    method public void Configure(poTls as TlsOptions, piConnectTimeoutMs as integer):
+        ConfiguredTls = poTls.
+        ConfiguredConnectTimeoutMs = piConnectTimeoutMs.
     end method.
 
     method public ISocketTransport Create():

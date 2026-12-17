@@ -2,6 +2,9 @@
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.Errors.ConnectError.
 using Gallop.Http.Errors.TimeoutError.
+using Gallop.Http.Errors.TlsProtocolError.
+using Gallop.Http.Tls.TlsErrorFactory.
+using Gallop.Http.Tls.TlsOptions.
 using Gallop.Http.Transport.ISocketTransport.
 
 block-level on error undo, throw.
@@ -11,24 +14,66 @@ class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
     define private variable hSocket      as handle  no-undo.
     define private variable iTimeoutSecs as integer no-undo.
     define private variable lTimeoutSet  as logical no-undo.
+    define private variable oTls         as TlsOptions no-undo.
+    define private variable iConnectMs   as integer no-undo.
 
     destructor public SocketTransport():
         Close().
     end destructor.
 
-    method public void Connect(pcHost as character, piPort as integer, plSecure as logical):
-        define variable lOk as logical no-undo.
+    method public void Configure(poTls as TlsOptions, piConnectTimeoutMs as integer):
+        oTls = poTls.
+        iConnectMs = maximum(piConnectTimeoutMs, 0).
+    end method.
 
+    /* The string handed to the socket's CONNECT method. Secure connections always verify the
+       server and send SNI unless the TlsOptions say otherwise. */
+    method public static character ConnectString(pcHost as character, piPort as integer, plSecure as logical,
+                                                 poTls as TlsOptions, piConnectTimeoutMs as integer):
+        define variable cStr as character no-undo.
+        define variable oUse as TlsOptions no-undo.
+        cStr = substitute("-H &1 -S &2", pcHost, piPort).
         if plSecure then
-            undo, throw new ConnectError("https is not supported yet (planned for phase 3)").
+        do:
+            oUse = poTls.
+            if not valid-object(oUse) then oUse = new TlsOptions().
+            cStr = cStr + " " + oUse:ConnectOptions(pcHost).
+        end.
+        if piConnectTimeoutMs > 0 then cStr = cStr + " -clientConnectTimeout " + string(piConnectTimeoutMs).
+        return cStr.
+    end method.
+
+    method public void Connect(pcHost as character, piPort as integer, plSecure as logical):
+        define variable lOk      as logical   no-undo.
+        define variable cMsg     as character no-undo.
+        define variable i        as integer   no-undo.
+        define variable cConnect as character no-undo.
 
         Close().   /* never orphan a handle from an earlier Connect */
+        cConnect = ConnectString(pcHost, piPort, plSecure, oTls, iConnectMs).
         create socket hSocket.
-        lOk = hSocket:connect(substitute("-H &1 -S &2", pcHost, piPort)) no-error.
+        lOk = hSocket:connect(cConnect) no-error.
         if not lOk then
         do:
+            do i = 1 to error-status:num-messages:
+                cMsg = cMsg + (if cMsg = "" then "" else " ") + error-status:get-message(i).
+            end.
             Close().
-            undo, throw new ConnectError(substitute("Could not connect to &1:&2", pcHost, piPort)).
+            if plSecure and index(cMsg, "(9318)") > 0 then
+                undo, throw TlsErrorFactory:From(pcHost, piPort, cMsg).
+            /* OpenEdge gives the same error (9407) for refused, unreachable and timed-out connects, and
+               waits out the whole ConnectTimeout in each case, so they cannot be told apart. */
+            undo, throw new ConnectError(substitute("Could not connect to &1:&2 (refused, unreachable, or no answer within &3 ms)",
+                                                    pcHost, piPort, (if iConnectMs > 0 then iConnectMs else 42000))).
+        end.
+        if plSecure and not hSocket:connected() then
+        do:
+            /* OpenEdge reports success but the server dropped the handshake, as a server that
+               demands a client certificate does. */
+            Close().
+            undo, throw new TlsProtocolError(
+                substitute("TLS handshake with &1:&2 was closed by the server. It may require a client certificate (TlsOptions:ClientCertificate).", pcHost, piPort),
+                pcHost, piPort, "").
         end.
         lTimeoutSet = false.
         ApplyTimeout().

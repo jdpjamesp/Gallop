@@ -1,8 +1,13 @@
 /* The seam between the HTTP logic and the network. Production code uses SocketTransport;
    unit tests use an in-memory fake so parsing, redirects, pooling etc. need no sockets. */
 using Gallop.Http.ByteBuffer.
+using Gallop.Http.Tls.TlsOptions.
 
 interface Gallop.Http.Transport.ISocketTransport:
+
+    /* Called before Connect: TLS settings (may be unknown) and the longest a connect may take in
+       milliseconds (0 = the OpenEdge default). */
+    method public void Configure(poTls as TlsOptions, piConnectTimeoutMs as integer).
 
     method public void Connect(pcHost as character, piPort as integer, plSecure as logical).
 
