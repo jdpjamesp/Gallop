@@ -1,0 +1,12 @@
+* text=auto
+*.cls text eol=lf
+*.p   text eol=lf
+*.i   text eol=lf
+*.w   text eol=lf
+*.sh  text eol=lf
+*.md  text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.ps1 text eol=crlf
+*.pl  binary
+*.r   binary

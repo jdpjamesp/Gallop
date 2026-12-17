@@ -1,0 +1,17 @@
+{
+  "name": "Gallop",
+  "version": "0.1.0",
+  "oeversion": "12.8",
+  "graphicalMode": false,
+  "charset": "utf-8",
+  "buildPath": [
+    { "type": "source", "path": "src" },
+    { "type": "source", "path": "tests" }
+  ],
+  "buildDirectory": "build/rcode",
+  "propath": [
+    { "path": "src" },
+    { "path": "tests" },
+    { "path": "${DLC}/gui/netlib/OpenEdge.Net.pl" }
+  ]
+}
