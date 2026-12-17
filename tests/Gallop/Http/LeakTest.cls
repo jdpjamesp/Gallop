@@ -4,6 +4,7 @@
 using OpenEdge.Core.Assert.
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.Client.
+using Gallop.Http.Cookies.CookieJar.
 using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 using Gallop.Http.Support.Bytes.
@@ -230,6 +231,30 @@ class Gallop.Http.LeakTest:
         define variable iBase as int64 no-undo.
         iBase = ByteBuffer:AllocatedBytes.
         TimeoutWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
+    method private void CookieWorkout():
+        define variable oClient as Client no-undo.
+        define variable i       as integer no-undo.
+        oClient = new Client().
+        oClient:Cookies = new CookieJar().
+        oClient:Cookies:MaxCookies = 10.
+        oClient:DefaultHeaders:Set("X-Test", "1").
+        do i = 1 to 40:
+            oClient:Execute(RequestBuilder:Get(cBase + "/cookie/set/c" + string(i) + "=value"):Build()).
+            Assert:IsTrue(oClient:Cookies:Count <= 10).      /* the jar stays bounded */
+        end.
+        Assert:Equals(10, oClient:Cookies:Count).
+        oClient:Cookies:Clear().
+        Assert:Equals(0, oClient:Cookies:Count).
+    end method.
+
+    @Test.
+    method public void CookieJarStaysBoundedAndLeaksNothing():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        CookieWorkout().
         AssertNoLeak(iBase).
     end method.
 

@@ -1,6 +1,7 @@
 /* Runs the real SocketTransport against tests/server/server.py (started by build/test.sh). */
 using OpenEdge.Core.Assert.
 using Gallop.Http.Client.
+using Gallop.Http.Cookies.CookieJar.
 using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 using Progress.Json.ObjectModel.JsonObject.
@@ -234,6 +235,25 @@ class Gallop.Http.ClientIntegrationTest:
         oClient:ReadTimeout = 10.
         oClient:TotalTimeout = 20.
         Assert:Equals("slow", oClient:Execute(RequestBuilder:Get(cBase + "/slow/1000"):Build()):AsText()).
+        oClient:Close().
+    end method.
+
+    @Test.
+    method public void CookieSetDuringARedirectIsSentOnTheFollowUpAndLaterRequests():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        oClient:Cookies = new CookieJar().
+        /* /cookie/set/... answers 302 + Set-Cookie; the redirect target echoes the Cookie header it received */
+        Assert:Equals("token=s3cr3t", oClient:Execute(RequestBuilder:Get(cBase + "/cookie/set/token=s3cr3t"):Build()):AsText()).
+        Assert:Equals("token=s3cr3t", oClient:Execute(RequestBuilder:Get(cBase + "/cookie/echo"):Build()):AsText()).
+        oClient:Close().
+    end method.
+
+    @Test.
+    method public void WithoutAJarNoCookieComesBack():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        Assert:Equals("", oClient:Execute(RequestBuilder:Get(cBase + "/cookie/set/token=x"):Build()):AsText()).
         oClient:Close().
     end method.
 

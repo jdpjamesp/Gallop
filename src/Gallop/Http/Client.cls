@@ -1,6 +1,8 @@
 /* Synchronous HTTP client with keep-alive connection reuse. */
+using Gallop.Http.Cookies.CookieJar.
 using Gallop.Http.Errors.TimeoutError.
 using Gallop.Http.Errors.TooManyRedirectsError.
+using Gallop.Http.HeaderCollection.
 using Gallop.Http.Request.
 using Gallop.Http.Response.
 using Gallop.Http.Transport.ConnectionPool.
@@ -38,6 +40,17 @@ class Gallop.Http.Client:
         get.
         set.
 
+    /* Headers added to every request that does not set them itself. */
+    define public property DefaultHeaders as HeaderCollection no-undo
+        get.
+        private set.
+
+    /* Cookie store. Unknown (the default) means cookies are neither remembered nor sent; assign a
+       CookieJar to opt in. */
+    define public property Cookies as CookieJar no-undo
+        get.
+        set.
+
     /* Follow 301/302/303/307/308 responses that carry a Location header. */
     define public property FollowRedirects as logical no-undo initial true
         get.
@@ -54,11 +67,12 @@ class Gallop.Http.Client:
         private set.
 
     constructor public Client():
-        Pool = new ConnectionPool(new SocketTransportFactory()).
+        this-object(new SocketTransportFactory()).
     end constructor.
 
     constructor public Client(poFactory as ITransportFactory):
         Pool = new ConnectionPool(poFactory).
+        DefaultHeaders = new HeaderCollection().
     end constructor.
 
     destructor public Client():
@@ -77,9 +91,10 @@ class Gallop.Http.Client:
         define variable dtDeadline as datetime-tz no-undo initial ?.
 
         if TotalTimeout > 0 then dtDeadline = add-interval(now, TotalTimeout, "seconds").
-        oCurrent = poRequest.
+        oCurrent = WithDefaultHeaders(poRequest).
         do while true:
-            oResp = ExecuteOnce(oCurrent, dtDeadline).
+            oResp = ExecuteOnce(WithCookies(oCurrent), dtDeadline).
+            if valid-object(Cookies) then Cookies:Store(oCurrent:Url, oResp:Headers).
             oResp:Url = oCurrent:Url.
             if not FollowRedirects or not IsRedirect(oResp) then return oResp.
             if iFollowed >= MaxRedirects then
@@ -88,6 +103,42 @@ class Gallop.Http.Client:
             oCurrent = RedirectRequest(oCurrent, oResp).
             iFollowed = iFollowed + 1.
         end.
+    end method.
+
+    method private Request CopyOf(poRequest as Request):
+        define variable oCopy as Request no-undo.
+        define variable i     as integer no-undo.
+        oCopy = new Request(poRequest:Method, poRequest:Url).
+        do i = 1 to poRequest:Headers:Count:
+            oCopy:Headers:Add(poRequest:Headers:NameAt(i), poRequest:Headers:ValueAt(i)).
+        end.
+        oCopy:Body = poRequest:Body.
+        return oCopy.
+    end method.
+
+    /* A copy carrying the default headers the request lacks (the caller's request is never modified). */
+    method private Request WithDefaultHeaders(poRequest as Request):
+        define variable oCopy as Request no-undo.
+        define variable i     as integer no-undo.
+        if DefaultHeaders:Count = 0 then return poRequest.
+        oCopy = CopyOf(poRequest).
+        do i = 1 to DefaultHeaders:Count:
+            if not oCopy:Headers:Has(DefaultHeaders:NameAt(i)) then
+                oCopy:Headers:Add(DefaultHeaders:NameAt(i), DefaultHeaders:ValueAt(i)).
+        end.
+        return oCopy.
+    end method.
+
+    /* A copy with the jar's Cookie header, unless the caller set their own. */
+    method private Request WithCookies(poRequest as Request):
+        define variable cCookie as character no-undo.
+        define variable oCopy   as Request   no-undo.
+        if not valid-object(Cookies) or poRequest:Headers:Has("Cookie") then return poRequest.
+        cCookie = Cookies:HeaderFor(poRequest:Url).
+        if cCookie = ? then return poRequest.
+        oCopy = CopyOf(poRequest).
+        oCopy:Headers:Set("Cookie", cCookie).
+        return oCopy.
     end method.
 
     method private logical IsRedirect(poResp as Response):

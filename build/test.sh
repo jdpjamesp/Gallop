@@ -39,7 +39,6 @@ r=E.parse('ablunit/results.xml').getroot()
 bad=0;n=0
 for tc in r.iter('testcase'):
     n+=1
-    f=tc.find('failure') or tc.find('error')
     f=tc.find('failure') if tc.find('failure') is not None else tc.find('error')
     if f is not None:
         bad+=1;print('FAIL',tc.get('classname'),tc.get('name'),'-',(f.get('message') or f.text or '')[:300])

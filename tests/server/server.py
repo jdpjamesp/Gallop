@@ -54,8 +54,11 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self):
         return self._request_body
 
-    def _redirect(self, code, location):
-        self._send(code, b"moved", extra={"Location": location}, send_body=self.command != "HEAD")
+    def _redirect(self, code, location, extra_cookie=None):
+        extra = {"Location": location}
+        if extra_cookie:
+            extra["Set-Cookie"] = extra_cookie
+        self._send(code, b"moved", extra=extra, send_body=self.command != "HEAD")
 
     def _route(self, send_body=True):
         # always consume the request body, or it would corrupt the next request on a kept-alive connection
@@ -72,6 +75,11 @@ class Handler(BaseHTTPRequestHandler):
             self._redirect(302, "/redirect/%d" % (hops - 1) if hops > 0 else "/hello")
         elif path == "/redirect-loop":
             self._redirect(302, "/redirect-loop")
+        elif path.startswith("/cookie/set/"):
+            # /cookie/set/<name>=<value>[;attrs]  -> sets the cookie, then redirects to /cookie/echo
+            self._redirect(302, "/cookie/echo", extra_cookie=path.split("/cookie/set/", 1)[1] + "; Path=/")
+        elif path == "/cookie/echo":
+            self._send(200, (self.headers.get("Cookie") or "").encode(), send_body=send_body)
         elif path == "/hello":
             self._send(200, b"hello", send_body=send_body)
         elif path == "/echo":

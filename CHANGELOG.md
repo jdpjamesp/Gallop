@@ -5,6 +5,7 @@ All notable changes to Gallop are documented here. Format follows
 
 ## [Unreleased]
 - Project scaffolding (phase 0).
+- Cookies: opt-in `Client.Cookies` (`CookieJar`: host-only/Domain/Path/Secure/Max-Age/Expires, capped) and `Client.DefaultHeaders`.
 - Timeouts: `ReadTimeout` (idle wait per read, default 30 s) and `TotalTimeout` (whole `Execute` incl. redirects), both
   raising `TimeoutError`. Limits of ABL sockets: timeouts are whole seconds (1-3 behave as ~2), and connecting
   cannot be bounded - it ends when the OS gives up (about 40 s on Windows).
