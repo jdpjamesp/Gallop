@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 # Windows (Git Bash) and Linux. On Linux: DLC defaults to /usr/dlc, and ABLUnitCore.p comes from $ABLUNIT_CORE or
 # the kherring.ablunit-test-runner extension if present, else is searched for under $DLC.
 case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*) WIN=1; DLC="${DLC:-C:/Progress/OpenEdge}"; SEP=";"; PY=python
+  MINGW*|MSYS*|CYGWIN*) WIN=1; DLC="${DLC:-C:/Progress/OpenEdge}"; SEP=";"; TMPD=ablunit; PY=python
     wpath() { pwd -W; } ;;
-  *) WIN=0; DLC="${DLC:-/usr/dlc}"; SEP=":"; PY="$(command -v python3 || command -v python)"
+  *) WIN=0; DLC="${DLC:-/usr/dlc}"; SEP=":"; TMPD=/tmp; PY="$(command -v python3 || command -v python)"
     wpath() { pwd; } ;;
 esac
 CORE="${ABLUNIT_CORE:-}"
@@ -65,7 +65,7 @@ cat > ablunit/ablunit.json <<JSON
 JSON
 rm -f ablunit/results.xml
 export PROPATH="$(dirname "$CORE")${SEP}src${SEP}tests${SEP}$DLC/gui/netlib/OpenEdge.Net.pl"
-MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -p "$CORE" -T ablunit -certstorepath "$(wpath)/tests/tls/out/trust" -cpinternal utf-8 -cpstream utf-8 -param "CFG=ablunit/ablunit.json ALIASES= ATTR_ABLUNIT_EVENT_FILE=ablunit/updates.log" | grep -v '^ABLUNIT_STATUS={"action":"\(TEST_\|COMPLETE\)'
+MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -p "$CORE" -T "$TMPD" -certstorepath "$(wpath)/tests/tls/out/trust" -cpinternal utf-8 -cpstream utf-8 -param "CFG=ablunit/ablunit.json ALIASES= ATTR_ABLUNIT_EVENT_FILE=ablunit/updates.log" | grep -v '^ABLUNIT_STATUS={"action":"\(TEST_\|COMPLETE\)'
 [ -f ablunit/results.xml ] || { echo "No results.xml - see ablunit/updates.log"; exit 2; }
 $PY - <<'PY'
 import xml.etree.ElementTree as E
