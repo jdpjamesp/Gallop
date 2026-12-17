@@ -63,6 +63,7 @@ License choice; repo private vs public; minimum OpenEdge version supported: **de
 - A single entry script `build/test.ps1` (and `build/test.sh` later) runs the ABLUnit suite headless and exits non-zero on failure; coverage tracked via ABLUnit/profiler output where feasible, with a goal of testing every branch of the wire parser.
 
 ### Linux via Docker (later, designed in now)
+- **Prepared (2026-12-17):** `tests/docker/Dockerfile` + `run.sh` (`OE_LINUX=/path/to/linux/dlc tests/docker/run.sh`), `build/test.sh` is OS-aware. OpenEdge itself is mounted, never baked in. Verified without OpenEdge: openssl 3.5 cert generation and the Python servers run on Linux. **Not yet run against a real Linux OpenEdge.**
 - Keep the code path-agnostic from day one: use `/` in paths, `os-getenv`, no Windows-only calls, no CRLF assumptions in source (`.gitattributes` with `* text=auto`, `*.cls eol=lf`).
 - Test server and TLS fixtures run in containers (`docker-compose` under `tests/docker/`); the OpenEdge test runner image is added later. Until then Windows is the reference platform.
 
