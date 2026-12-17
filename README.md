@@ -62,24 +62,25 @@ Reproduce with `bench/Benchmark.p` (see its header).
 | 500 MB | Content-Length | **690** | 201,244 | 1,635 |
 | 500 MB | chunked | 2,338 | 184,800 | 2,281 |
 
-On Linux (OpenEdge 12.8.12 for Linux in Docker on the same machine; no CLR bridge, so no .NET column; median ms):
+On Linux (OpenEdge 12.8.12 for Linux in Docker on the same machine; .NET 6 `HttpClient` via the CLR bridge, started with `-clrnetcore`; median ms; Gallop and .NET from one run, stock from an earlier one):
 
-| Size | Framing | Gallop | Stock OpenEdge.Net |
-|---|---|---:|---:|
-| 1 KB | Content-Length | 44 | 114 |
-| 1 KB | chunked | 44 | 109 |
-| 1 MB | Content-Length | 2 | 479 |
-| 1 MB | chunked | 3 | 666 |
-| 50 MB | Content-Length | **47** | 19,762 |
-| 50 MB | chunked | 160 | 28,164 |
-| 500 MB | Content-Length | **545** | not run |
-| 500 MB | chunked | 1,948 | not run |
+| Size | Framing | Gallop | Stock OpenEdge.Net | .NET HttpClient |
+|---|---|---:|---:|---:|
+| 1 KB | Content-Length | 44 | 114 | 44 |
+| 1 KB | chunked | 44 | 109 | 43 |
+| 1 MB | Content-Length | 2 | 479 | 2 |
+| 1 MB | chunked | 3 | 666 | 4 |
+| 50 MB | Content-Length | **53** | 19,762 | 78 |
+| 50 MB | chunked | 166 | 28,164 | **86** |
+| 500 MB | Content-Length | **478** | not run | 1,013 |
+| 500 MB | chunked | 1,600 | not run | **832** |
 
 The 44 ms at 1 KB is a Nagle/delayed-ACK stall caused by the Python test server sending headers and body separately
-(it adds the same ~40 ms to the stock client), not Gallop's own cost. Linux is as fast as Windows or faster.
+(every client sees it), not a client cost. On Linux Gallop beats .NET on Content-Length bodies (about 2x at 500 MB) but
+.NET is about 2x faster on large chunked bodies.
 
-Gallop is 70-300x faster than the stock client from 1 MB up, and level with or faster than .NET on large bodies
-(1 MB chunked is the one case .NET still wins clearly). Compressed responses inflate at roughly 10 MB/s of output;
+Gallop is 70-400x faster than the stock client from 1 MB up, and level with or faster than .NET on Content-Length
+bodies; .NET is faster on large chunked bodies on Linux. Compressed responses inflate at roughly 10 MB/s of output;
 see [docs/COMPRESSION.md](docs/COMPRESSION.md).
 
 ## Layout
