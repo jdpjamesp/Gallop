@@ -6,7 +6,7 @@ All notable changes to Gallop are documented here. Format follows
 ## [Unreleased]
 
 ## [0.1.0] - 2026-12-17
-- First release. `Gallop.Version`, `build/build-release.ps1` (r-code `.pl` + zip), `examples/`, README quick start.
+- First release. The `.pl` is r-code built with OpenEdge 12.8.12 only; other releases must compile `src/` themselves (see README, `RCODE-BUILT-WITH.txt`). `Gallop.Version`, `build/build-release.ps1` (r-code `.pl` + zip), `examples/`, README quick start.
 - Linux support, tested on OpenEdge 12.8.12 for Linux (Docker harness in `tests/docker/`). Fixed: refused connects raised a STOP, and relative upload paths were searched on the PROPATH only.
 - Faster chunked and read-until-close downloads: bodies without a size hint are gathered in 4 MB segments and copied once (500 MB chunked: 2,338 -> 1,429 ms on Windows, 1,600 -> 1,232 ms on Linux), chunk sizes are parsed from bytes with a repeated-size-line fast path, and the read timeout socket option is no longer reset on every read.
 - Hardening from the code review: `Client:MaxHeaderSize` / `MaxResponseSize` and `ResponseTooLargeError`; huge Content-Length no longer pre-allocated;

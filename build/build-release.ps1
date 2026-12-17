@@ -30,6 +30,17 @@ Remove-Item -Recurse -Force $rc
 $stage = Join-Path $dist "Gallop-$ver"
 New-Item -ItemType Directory $stage | Out-Null
 Copy-Item $pl $stage
+$oe = (Get-Content "$dlc\version" -TotalCount 1).Trim()
+@"
+Gallop $ver - r-code build information
+
+Gallop-$ver.pl contains r-code compiled with:  $oe
+
+R-code is specific to the OpenEdge release that compiled it. Use the .pl only on exactly that release.
+On any other release (earlier or later, including other 12.8.x updates) recompile the source in src/ yourself
+(compile every .cls under src/ with src/ on the PROPATH, then put the r-code on the PROPATH or in your own .pl).
+Only OpenEdge 12.8 is tested or supported; see README.md ("Use at your own risk").
+"@ | Set-Content -Encoding utf8 (Join-Path $stage 'RCODE-BUILT-WITH.txt')
 foreach ($f in 'README.md', 'LICENSE', 'CHANGELOG.md') { if (Test-Path "$root\$f") { Copy-Item "$root\$f" $stage } }
 Copy-Item -Recurse "$root\docs" "$stage\docs"
 Copy-Item -Recurse "$root\examples" "$stage\examples"

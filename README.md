@@ -104,7 +104,10 @@ Content-Length speed. Compressed responses inflate at roughly 10 MB/s of output;
 | `build/` | Test and release scripts |
 
 ## Releases
-A release is `Gallop-<version>.pl` (r-code for OpenEdge 12.8, no licence needed to run) plus a zip containing the library, the source, docs and examples. Build both with `powershell build/build-release.ps1` (output in `dist/`); the version comes from `src/Gallop/Version.cls`. Using another OpenEdge release means compiling `src/` yourself, which is unsupported (see below).
+A release is `Gallop-<version>.pl` plus a zip containing the library source, docs and examples. **The `.pl` holds r-code compiled
+with OpenEdge 12.8.12 and works only on that exact release.** On any other release (including other 12.8.x updates) compile `src/`
+yourself: compile every `.cls` under `src/` with `src/` on the PROPATH. `RCODE-BUILT-WITH.txt` in the zip states the compiler
+release. Build the release with `powershell build/build-release.ps1` (output in `dist/`); the version comes from `src/Gallop/Version.cls`.
 
 ## Requirements
 **OpenEdge 12.8 or later.** That is the only release it is developed and tested on; older releases (including 12.2) are not tested and not supported. Developed on Windows; Linux testing via Docker is planned.

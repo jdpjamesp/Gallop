@@ -14,5 +14,9 @@ Test it thoroughly in your own environment before relying on it.
 - Large downloads far faster than the stock `OpenEdge.Net` client (see the README table).
 
 ## Install
-Put `Gallop-0.1.0.pl` on the PROPATH. It holds r-code built for OpenEdge 12.8 only. The zip also contains the source,
-docs and examples.
+Put `Gallop-0.1.0.pl` on the PROPATH.
+
+**Important: the `.pl` contains r-code compiled with OpenEdge 12.8.12 and works only on that exact release.** On any other release,
+including other 12.8.x updates, compile the source in `src/` yourself (every `.cls` under `src/`, with `src/` on the PROPATH). The zip
+contains the source, docs and examples, and `RCODE-BUILT-WITH.txt` records the compiler release. Only OpenEdge 12.8 is tested;
+Windows and Linux (12.8.12) pass the full suite, and the `.pl` (built on Windows) was checked to load on Linux 12.8.12 too.
