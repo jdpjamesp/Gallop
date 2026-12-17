@@ -13,6 +13,7 @@ class Gallop.Http.Transport.ConnectionPool:
         field seq       as integer
         field poolKey   as character
         field idleSince as datetime-tz
+        field limitMs   as int64          /* the server's own Keep-Alive timeout hint (0 = none) */
         field transport as Progress.Lang.Object
         index idxSeq is primary unique seq
         index idxKey poolKey seq.
@@ -58,7 +59,8 @@ class Gallop.Http.Transport.ConnectionPool:
             find last ttIdle where ttIdle.poolKey = cKey no-error.
             if not available ttIdle then leave.
             oT = cast(ttIdle.transport, ISocketTransport).
-            lExpired = interval(now, ttIdle.idleSince, "milliseconds") >= IdleTimeoutMs.
+            lExpired = interval(now, ttIdle.idleSince, "milliseconds") >=
+                       (if ttIdle.limitMs > 0 and ttIdle.limitMs < IdleTimeoutMs then ttIdle.limitMs else IdleTimeoutMs).
             delete ttIdle.
             IdleCount = IdleCount - 1.
             if lExpired then
@@ -85,6 +87,13 @@ class Gallop.Http.Transport.ConnectionPool:
     /* Hand a transport back. Only a cleanly finished, reusable one is kept; anything else is closed. */
     method public void Release(pcHost as character, piPort as integer, plSecure as logical,
                                poTransport as ISocketTransport, plReusable as logical):
+        this-object:Release(pcHost, piPort, plSecure, poTransport, plReusable, 0).
+    end method.
+
+    /* As above; piIdleLimitMs (> 0) is how long the server said it keeps an idle connection open: the pool will
+       not reuse the connection after that, so it is never handed out just as the proxy closes it. */
+    method public void Release(pcHost as character, piPort as integer, plSecure as logical,
+                               poTransport as ISocketTransport, plReusable as logical, piIdleLimitMs as int64):
         define variable cKey   as character no-undo.
         define variable iCount as integer   no-undo.
 
@@ -99,6 +108,7 @@ class Gallop.Http.Transport.ConnectionPool:
         assign ttIdle.seq       = iNextSeq
                ttIdle.poolKey   = cKey
                ttIdle.idleSince = now
+               ttIdle.limitMs   = piIdleLimitMs
                ttIdle.transport = poTransport
                iNextSeq         = iNextSeq + 1
                IdleCount        = IdleCount + 1.

@@ -37,6 +37,7 @@ Decisions: name **Gallop** (package root `Gallop.*`, repo `Gallop`); v1 = full-f
 4. **Bodies & auth**: JSON, form, multipart, file streaming, Basic/Bearer, proxy.
 5. **Compression** (inflate in ABL) and perf tuning against benchmark.
 6. **Docs, examples, release** (tag v0.1.0, GitHub Actions can't run OpenEdge → document manual test run).
+   - **Done in 0.1.0:** reverse-proxy tests, debug tracing, examples, `Version.cls`, release build. Remaining: tag and GitHub release.
    - **Optional debug tracing** (agreed 2026-12-17): `Client:Trace` takes a small writer interface (`ITraceWriter`); default sink is `LOG-MANAGER:WRITE-MESSAGE` (works with `-clientlog`), plus file/stdout sinks. Logs request line + headers, status + headers, timings (connect, first byte, total), bytes in/out, pooled-connection reuse, redirect hops and decode ratios. Safe by default: no bodies, `Authorization`/`Cookie`/`Proxy-Authorization` values redacted; bodies are an explicit opt-in with a size cap. Zero cost when unset. Deliberately **not** built on `OpenEdge.Net.HTTP.Trace` (its `TraceableRequest`/`ExchangeData` are tied to the stock client's types and would add an `OpenEdge.Net.pl` dependency Gallop does not otherwise have). Tests first, plus a leak scenario.
 
 ## Critical files (to be created)
@@ -73,6 +74,7 @@ License choice; repo private vs public; minimum OpenEdge version supported: **de
 - Versioning: SemVer, version held in one place (`src/Gallop/Version.cls`), changelog in `CHANGELOG.md`.
 
 ## Reverse-proxy compatibility (requirement, from user feedback)
+**Status (0.1.0):** implemented and covered by `tests/Gallop/Http/ReverseProxyTest.cls`, `ClientKeepAliveTest` and `ResponseParserTest` (Keep-Alive hint, duplicate Content-Length, folded headers, proxy error pages, idle-socket retry). Not covered: wildcard/SAN certificate matching behind a TLS-terminating proxy (an OpenEdge-level check) and a real-socket proxy fixture.
 Someone reported that `OpenEdge.Net.HttpClient` struggles with reverse proxies (nginx, HAProxy, Apache, Traefik, cloud load balancers). Gallop must work behind them. Add a "reverse proxy" test pass (extend `tests/server/server.py` or add a proxy fixture) covering at least:
 - HTTP/1.0 and HTTP/1.1 responses from proxies; `Connection: close` / `keep-alive` / `Keep-Alive: timeout=N` handling (drop pooled connections the proxy will close; retry idempotent requests).
 - Chunked and `Transfer-Encoding` bodies with trailers; responses with no body (204/304/HEAD); `Content-Length` + chunked precedence.

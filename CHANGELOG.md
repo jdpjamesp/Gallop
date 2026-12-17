@@ -4,6 +4,11 @@ All notable changes to Gallop are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-17
+- First release. `Gallop.Version`, `build/build-release.ps1` (r-code `.pl` + zip), `examples/`, README quick start.
+- Debug tracing: `Client:Trace` (`ITraceWriter`; `FileTraceWriter`, `LogManagerTraceWriter`), `TraceBodies`, `TraceBodyLimit`, `RedactedHeaders`. See `docs/TRACING.md`.
+- Reverse-proxy hardening: `Keep-Alive: timeout=N, max=M` limits pooled-connection lifetime; identical duplicate `Content-Length` accepted, conflicting values rejected; obsolete folded header lines joined; reverse-proxy test pass.
 - Compression (phase 5): pure-ABL inflate for gzip/deflate responses (`Client:Decompress`, on by default; sends
   `Accept-Encoding: gzip, deflate`), decoded-view `Response:Headers` with `RawHeaders`/`WasDecoded`, CRC-32/Adler-32/ISIZE
   checks (`ChecksumLimit`), `MaxDecodedSize` bomb guard, `DecompressionError`/`DecodedSizeLimitError`. See `docs/COMPRESSION.md`.

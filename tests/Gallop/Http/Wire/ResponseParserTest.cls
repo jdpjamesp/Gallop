@@ -393,4 +393,78 @@ class Gallop.Http.Wire.ResponseParserTest:
         Assert:IsFalse(oP:IsReusable).
     end method.
 
+    /* ---- reverse-proxy quirks ---- */
+
+    @Test.
+    method public void KeepAliveHintTimeoutAndMaxAreParsed():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=5, max=100" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "x").
+        Assert:Equals(5, oP:KeepAliveTimeoutSeconds).
+        Assert:IsTrue(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void NoKeepAliveHintMeansNoTimeout():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "x").
+        Assert:IsTrue(oP:KeepAliveTimeoutSeconds = ?).
+    end method.
+
+    @Test.
+    method public void KeepAliveMaxOfOneMeansTheServerClosesAfterThisResponse():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=5, max=1" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "x").
+        Assert:IsFalse(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void DuplicateIdenticalContentLengthIsAccepted():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 3" + cCrLf + "Content-Length: 3" + cCrLf + cCrLf + "abc").
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals(3, integer(oP:Body:Size)).
+    end method.
+
+    @Test.
+    method public void CommaListedIdenticalContentLengthIsAccepted():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 3, 3" + cCrLf + cCrLf + "abc").
+        Assert:IsTrue(oP:IsComplete).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void ConflictingContentLengthsAreAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 3" + cCrLf + "Content-Length: 4" + cCrLf + cCrLf + "abcd").
+    end method.
+
+    @Test.
+    method public void ObsoleteFoldedHeaderLinesAreJoined():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "X-Long: first part" + cCrLf + "   second part" + cCrLf + chr(9) + "third" + cCrLf +
+                     "Content-Length: 0" + cCrLf + cCrLf).
+        Assert:Equals("first part second part third", oP:Headers:Get("X-Long")).
+        Assert:IsTrue(oP:IsComplete).
+    end method.
+
+    @Test.
+    method public void EmptyHeaderValuesAndUnusualNamesAreKept():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "X-Empty:" + cCrLf + "X_Under_Score: 1" + cCrLf + "Via: 1.1 proxy-a, 1.1 proxy-b" + cCrLf +
+                     "X-Forwarded-For: 10.0.0.1, 10.0.0.2" + cCrLf + "Content-Length: 0" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:Headers:Has("X-Empty")).
+        Assert:Equals("", oP:Headers:Get("X-Empty")).
+        Assert:Equals("1", oP:Headers:Get("X_Under_Score")).
+        Assert:Equals("1.1 proxy-a, 1.1 proxy-b", oP:Headers:Get("Via")).
+        Assert:Equals("10.0.0.1, 10.0.0.2", oP:Headers:Get("X-Forwarded-For")).
+    end method.
+
 end class.

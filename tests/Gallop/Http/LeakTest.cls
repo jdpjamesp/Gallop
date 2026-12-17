@@ -13,6 +13,7 @@ using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 using Gallop.Http.Support.Bytes.
 using Gallop.Http.Support.FakeTransport.
+using Gallop.Http.Support.MemoryTraceWriter.
 using Gallop.Http.Wire.RequestWriter.
 using Gallop.Http.Wire.ResponseParser.
 
@@ -490,6 +491,42 @@ class Gallop.Http.LeakTest:
         Assert:IsTrue(Crc32:TablesBuilt()).
         Assert:Equals(iBase + 66560, ByteBuffer:AllocatedBytes).   /* only the tables remain */
         Crc32:ReleaseTables().
+        AssertNoLeak(iBase).
+    end method.
+
+    /* ---- tracing ---- */
+
+    method private void TraceWorkout():
+        define variable oFake   as FakeTransport no-undo.
+        define variable oClient as Client        no-undo.
+        define variable i       as integer       no-undo.
+        do i = 1 to 10:
+            oFake = new FakeTransport().
+            oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Type: text/plain" + cCrLf + "Content-Length: 5" + cCrLf + cCrLf + "hello").
+            oClient = new Client(oFake).
+            oClient:Trace = new MemoryTraceWriter().
+            oClient:TraceBodies = true.
+            oClient:Execute(RequestBuilder:Post("http://example.com/"):Body("payload", "text/plain"):Build()).
+            oClient:Close().
+            oFake = new FakeTransport().
+            oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 50" + cCrLf + cCrLf + "short").      /* failure path */
+            oClient = new Client(oFake).
+            oClient:Trace = new MemoryTraceWriter().
+            oClient:TraceBodies = true.
+            do on error undo, leave:
+                oClient:Execute(RequestBuilder:Get("http://example.com/"):Build()).
+                catch e as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+        end.
+    end method.
+
+    @Test.
+    method public void TracingLeaksNothingOnSuccessOrFailure():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        TraceWorkout().
         AssertNoLeak(iBase).
     end method.
 

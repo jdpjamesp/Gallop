@@ -2,7 +2,42 @@
 
 A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 
-**Status:** pre-alpha. Bodies (JSON/form/multipart/file streaming), Basic/Bearer auth and http proxies ([docs](docs/BODIES-AND-AUTH.md)), plain-HTTP/1.1 and https (TLS 1.2/1.3, see [docs/TLS.md](docs/TLS.md)) work: all verbs, text/JSON bodies, `Content-Length`, chunked and read-until-close responses, keep-alive connection pooling, redirects, read/total timeouts, cookies and default headers. gzip/deflate responses are decompressed in pure ABL (see [docs/COMPRESSION.md](docs/COMPRESSION.md)). Still to come: docs, examples and the first release. See [PLAN.md](PLAN.md).
+**Status:** v0.1.0, first release. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
+
+## Quick start
+Put `Gallop-<version>.pl` on the PROPATH (or `src/` when working from a checkout), then:
+
+```abl
+using Gallop.Http.Client.
+using Gallop.Http.RequestBuilder.
+using Gallop.Http.Response.
+using Progress.Json.ObjectModel.JsonObject.
+
+define variable oClient as Client   no-undo.
+define variable oResp   as Response no-undo.
+
+oClient = new Client().
+oResp = oClient:Execute(RequestBuilder:Get("https://api.frankfurter.dev/v1/latest")
+                            :Query("base", "EUR"):Build()).
+if oResp:IsSuccess then
+    message cast(oResp:AsJson(), JsonObject):GetCharacter("date").
+oClient:Close().
+```
+
+HTTP error statuses (404, 500, ...) come back as ordinary responses; transport problems raise typed errors
+(`ConnectError`, `TimeoutError`, `TlsError` and subclasses, `DecompressionError`, ...). The Client keeps idle connections
+open for reuse, so create one and share it; call `Close()` when done.
+
+Runnable examples are in [examples/](examples/): GET and POST JSON, downloading to a file, auth/cookies/default headers,
+error handling and timeouts, compression and tracing. Run one with `build/example.sh examples/01-get-json.p`.
+
+## Documentation
+| Topic | Doc |
+|-------|-----|
+| Bodies, auth, proxies | [docs/BODIES-AND-AUTH.md](docs/BODIES-AND-AUTH.md) |
+| TLS, certificates, CA stores | [docs/TLS.md](docs/TLS.md) |
+| gzip/deflate, limits | [docs/COMPRESSION.md](docs/COMPRESSION.md) |
+| Debug tracing | [docs/TRACING.md](docs/TRACING.md) |
 
 ## Goals
 - 100% ABL: no .NET, no Java, nothing extra to deploy.
@@ -34,14 +69,16 @@ see [docs/COMPRESSION.md](docs/COMPRESSION.md).
 ## Layout
 | Path | Purpose |
 |------|---------|
-| `src/Gallop/` | The library (the only thing shipped in a release) |
+| `src/Gallop/` | The library |
+| `examples/` | Runnable examples |
+| `docs/` | Topic documentation |
 | `tests/Gallop/` | ABLUnit tests, mirroring `src/` |
 | `tests/server/`, `tests/docker/` | Local test servers and Docker fixtures |
 | `bench/` | Benchmarks against the stock client |
 | `build/` | Test and release scripts |
 
 ## Releases
-Releases ship **source** in a single `Gallop-<version>.pl` (plus a zip). Because the AVM compiles source on first use, the machine needs a compiler licence; runtime-only installs should compile `src/` to r-code themselves.
+A release is `Gallop-<version>.pl` (r-code for OpenEdge 12.8, no licence needed to run) plus a zip containing the library, the source, docs and examples. Build both with `powershell build/build-release.ps1` (output in `dist/`); the version comes from `src/Gallop/Version.cls`. Using another OpenEdge release means compiling `src/` yourself, which is unsupported (see below).
 
 ## Requirements
 **OpenEdge 12.8 or later.** That is the only release it is developed and tested on; older releases (including 12.2) are not tested and not supported. Developed on Windows; Linux testing via Docker is planned.

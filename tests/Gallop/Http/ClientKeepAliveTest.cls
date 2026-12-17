@@ -171,4 +171,46 @@ class Gallop.Http.ClientKeepAliveTest:
         Assert:Equals(1, oFake:CloseCount).
     end method.
 
+    @Test.
+    method public void ConnectionIsNotReusedPastTheServersKeepAliveTimeout():
+        define variable oF1     as FakeTransport no-undo.
+        define variable oF2     as FakeTransport no-undo.
+        define variable oClient as Client        no-undo.
+        oF1 = oNet:Add().
+        oF2 = oNet:Add().
+        oF1:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=1" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "a").
+        oF2:Enqueue(Ok("b")).
+        oClient = new Client(oNet).
+        Get(oClient, "http://example.com/").
+        pause 1 no-message.                       /* the proxy would have closed it by now */
+        Assert:Equals("b", Get(oClient, "http://example.com/"):AsText()).
+        Assert:Equals(2, oNet:CreatedCount).
+        Assert:Equals(1, oF1:CloseCount).
+    end method.
+
+    @Test.
+    method public void ConnectionWithAGenerousKeepAliveTimeoutIsReused():
+        define variable oF1     as FakeTransport no-undo.
+        define variable oClient as Client        no-undo.
+        oF1 = oNet:Add().
+        oF1:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=60, max=100" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "a").
+        oF1:Enqueue(Ok("b")).
+        oClient = new Client(oNet).
+        Get(oClient, "http://example.com/").
+        Assert:Equals("b", Get(oClient, "http://example.com/"):AsText()).
+        Assert:Equals(1, oNet:CreatedCount).
+    end method.
+
+    @Test.
+    method public void KeepAliveMaxOfOneClosesInsteadOfPooling():
+        define variable oF1     as FakeTransport no-undo.
+        define variable oClient as Client        no-undo.
+        oF1 = oNet:Add().
+        oF1:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=60, max=1" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "a").
+        oClient = new Client(oNet).
+        Get(oClient, "http://example.com/").
+        Assert:Equals(1, oF1:CloseCount).
+        Assert:Equals(0, oClient:Pool:IdleCount).
+    end method.
+
 end class.

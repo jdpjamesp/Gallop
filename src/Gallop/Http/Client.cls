@@ -9,6 +9,7 @@ using Gallop.Http.Errors.TooManyRedirectsError.
 using Gallop.Http.HeaderCollection.
 using Gallop.Http.Request.
 using Gallop.Http.Response.
+using Gallop.Http.Trace.ITraceWriter.
 using Gallop.Http.Transport.ConnectionPool.
 using Gallop.Http.Transport.ISocketTransport.
 using Gallop.Http.Transport.ITransportFactory.
@@ -57,6 +58,29 @@ class Gallop.Http.Client:
         set.
 
     define public property ChecksumLimit as int64 no-undo initial 262144
+        get.
+        set.
+
+    /* Debug trace sink (unset = tracing off, zero cost). Ready-made writers: LogManagerTraceWriter, FileTraceWriter.
+       Traces request/response lines and headers, connection reuse, timings, byte counts, redirects, decoding and
+       failures. Secrets are redacted (RedactedHeaders) and bodies are not traced unless TraceBodies is set. */
+    define public property Trace as ITraceWriter no-undo
+        get.
+        set.
+
+    /* Also trace request and response bodies (text types only), each cut to TraceBodyLimit bytes. Bodies can hold
+       secrets: only for debugging. */
+    define public property TraceBodies as logical no-undo initial false
+        get.
+        set.
+
+    define public property TraceBodyLimit as integer no-undo initial 1024
+        get.
+        set.
+
+    /* Header names whose values are replaced by <redacted> in the trace (comma list, case-insensitive). */
+    define public property RedactedHeaders as character no-undo
+        initial "Authorization,Proxy-Authorization,Cookie,Set-Cookie,X-Api-Key,Api-Key,DB-Api-Key,X-Auth-Token"
         get.
         set.
 
@@ -111,6 +135,12 @@ class Gallop.Http.Client:
         get.
         set.
 
+    define private variable iT0          as int64 no-undo.   /* trace timing of the current exchange */
+    define private variable iConnectMs   as int64 no-undo.
+    define private variable iFirstByteMs as int64 no-undo.
+    define private variable iSentBytes   as int64 no-undo.
+    define private variable iWireBytes   as int64 no-undo.   /* response body bytes as received (before decoding) */
+
     constructor public Client():
         this-object(new SocketTransportFactory()).
     end constructor.
@@ -132,6 +162,18 @@ class Gallop.Http.Client:
     end method.
 
     method public Response Execute(poRequest as Request):
+        if not valid-object(Trace) then return ExecuteCore(poRequest).
+        do on error undo, throw:
+            return ExecuteCore(poRequest).
+            catch e as Progress.Lang.Error:
+                TraceLine(substitute("! &1: &2", entry(num-entries(e:GetClass():TypeName, "."), e:GetClass():TypeName, "."),
+                                     (if e:NumMessages > 0 then e:GetMessage(1) else ""))).
+                undo, throw e.
+            end catch.
+        end.
+    end method.
+
+    method private Response ExecuteCore(poRequest as Request):
         define variable oCurrent  as Request  no-undo.
         define variable oResp     as Response no-undo.
         define variable iFollowed as integer  no-undo.
@@ -149,6 +191,8 @@ class Gallop.Http.Client:
                                                                  iFollowed, oResp:Headers:Get("Location"))).
             oCurrent = RedirectRequest(oCurrent, oResp).
             iFollowed = iFollowed + 1.
+            if valid-object(Trace) then
+                TraceLine(substitute("* redirect &1: &2 -> &3", iFollowed, oResp:StatusCode, UrlText(oCurrent:Url))).
         end.
     end method.
 
@@ -249,6 +293,11 @@ class Gallop.Http.Client:
             oSend:Headers:Add("Accept-Encoding", "gzip, deflate").
         end.
         oSend = ForProxy(oSend).
+        iT0 = etime.
+        iSentBytes = 0.
+        iConnectMs = 0.
+        iFirstByteMs = 0.
+        if valid-object(Trace) then TraceRequest(poRequest, oSend).
         oResp = Attempt(oSend, pdtDeadline, output lRetry).
         if lRetry then
         do:
@@ -256,8 +305,69 @@ class Gallop.Http.Client:
             Pool:CloseIdle(HopHost(oSend), HopPort(oSend), HopSecure(oSend)).
             oResp = Attempt(oSend, pdtDeadline, output lRetry).
         end.
-        if lAuto then return Decoded(oResp).
+        if valid-object(Trace) then TraceResponse(poRequest, oResp).
+        if lAuto then oResp = Decoded(oResp).
+        if valid-object(Trace) then
+            TraceLine(substitute("* done &1 &2 -> &3 in &4 ms (connect &5 ms, first byte &6 ms); sent &7 bytes, received &8 bytes",
+                                 poRequest:Method, UrlText(poRequest:Url), oResp:StatusCode, etime - iT0, iConnectMs, iFirstByteMs,
+                                 iSentBytes, iWireBytes)).
         return oResp.
+    end method.
+
+    /* ---- tracing helpers (only reached when Trace is set) ---- */
+
+    method private void TraceLine(pcLine as character):
+        if valid-object(Trace) then Trace:Write("[gallop] " + pcLine).
+    end method.
+
+    method private character UrlText(poUrl as Url):
+        return poUrl:Scheme + "://" + poUrl:HostHeader + poUrl:PathAndQuery.
+    end method.
+
+    method private void TraceHeaders(pcPrefix as character, poHeaders as HeaderCollection):
+        define variable i      as integer   no-undo.
+        define variable cName  as character no-undo.
+        define variable cHide  as character no-undo.
+        cHide = lc(replace(RedactedHeaders, " ", "")).
+        do i = 1 to poHeaders:Count:
+            cName = poHeaders:NameAt(i).
+            TraceLine(pcPrefix + cName + ": " + (if lookup(lc(cName), cHide) > 0 then "<redacted>" else poHeaders:ValueAt(i))).
+        end.
+    end method.
+
+    /* Body text (capped) when it is a text-like type; otherwise just its size. */
+    method private void TraceBody(pcPrefix as character, poBody as ByteBuffer, pcContentType as character):
+        define variable oSlice as ByteBuffer no-undo.
+        define variable cType  as character  no-undo.
+        if not TraceBodies or not valid-object(poBody) then return.
+        cType = lc(if pcContentType = ? then "" else pcContentType).
+        if index(cType, "text") = 0 and index(cType, "json") = 0 and index(cType, "xml") = 0
+           and index(cType, "x-www-form-urlencoded") = 0 then
+        do:
+            TraceLine(substitute("&1body (&2 bytes): <not text, skipped>", pcPrefix, poBody:Size)).
+            return.
+        end.
+        oSlice = new ByteBuffer(minimum(maximum(TraceBodyLimit, 1), maximum(poBody:Size, 1))).
+        do on error undo, throw:
+            oSlice:AppendSlice(poBody, 1, TraceBodyLimit).
+            TraceLine(substitute("&1body (&2 bytes): &3", pcPrefix, poBody:Size, string(oSlice:AsLongchar("utf-8")))).
+            finally:
+                delete object oSlice.
+            end finally.
+        end.
+    end method.
+
+    method private void TraceRequest(poOriginal as Request, poSent as Request):
+        TraceLine(substitute("> &1 &2", poOriginal:Method, UrlText(poOriginal:Url))).
+        TraceHeaders("> ", poSent:Headers).
+        TraceBody("> ", poOriginal:Body, poSent:Headers:Get("Content-Type")).
+        if valid-object(poOriginal:BodySource) then TraceLine("> body: streamed (not traced)").
+    end method.
+
+    method private void TraceResponse(poRequest as Request, poResp as Response):
+        TraceLine(substitute("< &1 &2", poResp:StatusCode, poResp:ReasonPhrase)).
+        TraceHeaders("< ", poResp:Headers).
+        TraceBody("< ", poResp:Body, poResp:Headers:Get("Content-Type")).
     end method.
 
     /* The response with its body decompressed, when it carries a Content-Encoding we understand. */
@@ -285,6 +395,8 @@ class Gallop.Http.Client:
                 if lookup(lc(cName), "content-encoding,content-length") > 0 then next.
                 oView:Add(cName, poResp:Headers:ValueAt(i)).
             end.
+            if valid-object(Trace) then
+                TraceLine(substitute("* decoded &1: &2 -> &3 bytes", cCoding, poResp:Body:Size, oBody:Size)).
             oOld = poResp:Body.
             delete object oOld.            /* the compressed bytes are no longer needed */
             return new Response(poResp:StatusCode, poResp:ReasonPhrase, oView, oBody, poResp:Headers).
@@ -333,11 +445,18 @@ class Gallop.Http.Client:
         define variable lGotBytes  as logical          no-undo.
         define variable lPoolIt    as logical          no-undo.
         define variable lRetryable as logical          no-undo.
+        define variable iIdleLimit as int64            no-undo.
+        define variable iSentAt    as int64            no-undo.
 
         plRetry = false.
         SecondsAllowed(pdtDeadline).            /* already out of time? */
         lKeep = KeepAlive and not WantsClose(poRequest).
+        iConnectMs = etime.
         oTransport = Pool:Acquire(HopHost(poRequest), HopPort(poRequest), HopSecure(poRequest), output lReused).
+        iConnectMs = etime - iConnectMs.
+        if valid-object(Trace) then
+            TraceLine(substitute("* &1 connection to &2:&3&4", (if lReused then "reused" else "new"), HopHost(poRequest),
+                                 HopPort(poRequest), (if HopSecure(poRequest) then " (tls)" else ""))).
         lRetryable = lReused and IsIdempotent(poRequest:Method).
 
         /* Whatever happens below, the buffer is freed and the transport is pooled or closed. */
@@ -357,9 +476,11 @@ class Gallop.Http.Client:
                 end catch.
             end.
 
+            iSentAt = etime.
             do while not oParser:IsComplete:
                 oTransport:SetReadTimeout(SecondsAllowed(pdtDeadline)).
                 iRead = oTransport:Read(mBuf, ReadBufferSize).
+                if not lGotBytes and iRead > 0 then iFirstByteMs = etime - iSentAt.
                 if iRead = 0 then
                 do:
                     if lRetryable and not lGotBytes then
@@ -377,34 +498,47 @@ class Gallop.Http.Client:
             end.
 
             lPoolIt = lKeep and oParser:IsReusable.
+            if lPoolIt and oParser:KeepAliveTimeoutSeconds <> ? then
+            do:
+                /* the peer's "Keep-Alive: timeout=N": stop using the socket a little before it would close it */
+                iIdleLimit = oParser:KeepAliveTimeoutSeconds * 1000 - 500.
+                if iIdleLimit <= 0 then lPoolIt = false.
+            end.
             finally:
                 set-size(mBuf) = 0.
                 if lPoolIt then
-                    Pool:Release(HopHost(poRequest), HopPort(poRequest), HopSecure(poRequest), oTransport, true).
+                    Pool:Release(HopHost(poRequest), HopPort(poRequest), HopSecure(poRequest), oTransport, true, iIdleLimit).
                 else
                     oTransport:Close().
             end finally.
         end.
 
+        iWireBytes = oParser:Body:Size.
         return new Response(oParser:StatusCode, oParser:ReasonPhrase, oParser:Headers, oParser:Body).
     end method.
 
     /* The request bytes: head plus inline body, or head followed by the streamed body in chunks. */
     method private void SendRequest(poTransport as ISocketTransport, poRequest as Request, plKeep as logical):
         define variable oChunk as ByteBuffer no-undo.
+        define variable oHead  as ByteBuffer no-undo.
         define variable iGot   as int64      no-undo.
         if not valid-object(poRequest:BodySource) then
         do:
-            poTransport:Write(RequestWriter:Write(poRequest, plKeep)).
+            oHead = RequestWriter:Write(poRequest, plKeep).
+            iSentBytes = iSentBytes + oHead:Size.
+            poTransport:Write(oHead).
             return.
         end.
-        poTransport:Write(RequestWriter:WriteHead(poRequest, plKeep)).
+        oHead = RequestWriter:WriteHead(poRequest, plKeep).
+        iSentBytes = iSentBytes + oHead:Size.
+        poTransport:Write(oHead).
         poRequest:BodySource:Reset().
         oChunk = new ByteBuffer(ReadBufferSize).
         do on error undo, throw:
             repeat:
                 iGot = poRequest:BodySource:ReadChunk(oChunk, ReadBufferSize).
                 if iGot = 0 then leave.
+                iSentBytes = iSentBytes + oChunk:Size.
                 poTransport:Write(oChunk).
                 oChunk:Clear().
             end.

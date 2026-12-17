@@ -46,3 +46,6 @@ DBI*
 
 # generated TLS fixtures
 tests/tls/out/
+
+# release output
+dist/

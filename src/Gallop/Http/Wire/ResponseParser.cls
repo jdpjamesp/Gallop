@@ -32,6 +32,9 @@ class Gallop.Http.Wire.ResponseParser:
     define public property Headers      as HeaderCollection no-undo get. private set.
     define public property Body         as ByteBuffer       no-undo get. private set.
 
+    /* Seconds from the peer's "Keep-Alive: timeout=N" hint, or ? when it gave none. */
+    define public property KeepAliveTimeoutSeconds as integer no-undo initial ? get. private set.
+
     define public property IsHeadersComplete as logical no-undo
         get():
             return iState > {&st-head}.
@@ -241,6 +244,7 @@ class Gallop.Http.Wire.ResponseParser:
         define variable cLen    as character no-undo.
         define variable cCoding as character no-undo.
         define variable lFirst  as logical   no-undo initial true.
+        define variable cPending as character no-undo.   /* header line waiting to see if the next one continues it */
 
         cHead = string(oHead:AsLongchar("iso8859-1")).
         oHead = new ByteBuffer(1024).
@@ -258,14 +262,21 @@ class Gallop.Http.Wire.ResponseParser:
                 ParseStatusLine(cHeadLine).
                 lFirst = false.
             end.
+            else if (cHeadLine begins " " or cHeadLine begins chr(9)) and cPending <> "" then
+                cPending = cPending + " " + trim(cHeadLine).      /* obsolete line folding (RFC 9112 5.2) */
             else
-                AddHeaderLine(cHeadLine).
+            do:
+                if cPending <> "" then AddHeaderLine(cPending).
+                cPending = cHeadLine.
+            end.
         end.
+        if cPending <> "" then AddHeaderLine(cPending).
 
         /* interim responses (except 101) carry no final answer: wait for the next head */
         if StatusCode >= 100 and StatusCode < 200 and StatusCode <> 101 then return.
 
         lKeepAlive = KeepAliveAllowed().
+        ReadKeepAliveHint().
 
         if lHeadRequest or StatusCode < 200 or StatusCode = 204 or StatusCode = 304 then
         do:
@@ -290,7 +301,7 @@ class Gallop.Http.Wire.ResponseParser:
 
         if Headers:Has("Content-Length") then
         do:
-            cLen = Headers:Get("Content-Length").
+            cLen = SingleContentLength(Headers:Get("Content-Length")).
             if cLen = "" or length(cLen) > 18 or trim(cLen, "0123456789") <> "" then
                 undo, throw new ProtocolError(substitute("Invalid Content-Length: &1", cLen)).
             iExpected = int64(cLen).
@@ -305,6 +316,36 @@ class Gallop.Http.Wire.ResponseParser:
         else
             assign iState     = {&st-close}
                    lKeepAlive = false.   /* the end of the body is the end of the connection */
+    end method.
+
+    /* Some proxies repeat Content-Length ("5, 5" or two lines). Identical values are one value (RFC 9110 8.6);
+       differing ones are a framing attack or bug. */
+    method private character SingleContentLength(pcValue as character):
+        define variable cFirst as character no-undo.
+        define variable i      as integer   no-undo.
+        if index(pcValue, ",") = 0 then return pcValue.
+        cFirst = trim(entry(1, pcValue)).
+        do i = 2 to num-entries(pcValue):
+            if trim(entry(i, pcValue)) <> cFirst then
+                undo, throw new ProtocolError(substitute("Conflicting Content-Length values: &1", pcValue)).
+        end.
+        return cFirst.
+    end method.
+
+    /* "Keep-Alive: timeout=5, max=100": remember the timeout; max=1 (or 0) means the peer closes after this response. */
+    method private void ReadKeepAliveHint():
+        define variable cHint as character no-undo.
+        define variable i     as integer   no-undo.
+        define variable cPart as character no-undo.
+        cHint = Headers:Get("Keep-Alive").
+        if cHint = ? then return.
+        do i = 1 to num-entries(cHint):
+            cPart = lc(trim(entry(i, cHint))).
+            if cPart begins "timeout=" and trim(substring(cPart, 9), "0123456789") = "" and length(substring(cPart, 9)) > 0 then
+                KeepAliveTimeoutSeconds = integer(substring(cPart, 9)).
+            else if cPart begins "max=" and trim(substring(cPart, 5), "0123456789") = "" and length(substring(cPart, 5)) > 0 then
+                if integer(substring(cPart, 5)) <= 1 then lKeepAlive = false.
+        end.
     end method.
 
     /* HTTP/1.1 is persistent unless "Connection: close"; HTTP/1.0 only with "Connection: keep-alive". */
