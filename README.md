@@ -24,7 +24,7 @@ A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 Releases ship **source** in a single `Gallop-<version>.pl` (plus a zip). Because the AVM compiles source on first use, the machine needs a compiler licence; runtime-only installs should compile `src/` to r-code themselves.
 
 ## Requirements
-OpenEdge 12.x. Developed on Windows; Linux testing via Docker is planned.
+**OpenEdge 12.8 or later.** That is the only release it is developed and tested on; older releases (including 12.2) are not tested and not supported. Developed on Windows; Linux testing via Docker is planned.
 
 ## Use at your own risk
 Gallop is provided free of charge and **"as is", without warranty of any kind**. You use it entirely at your own risk. The author does not provide support, bug-fix commitments, security guarantees or updates, and is not liable for any loss or damage arising from its use. Issues and pull requests may be read, but there is no promise of a response. Test it thoroughly in your own environment before relying on it.

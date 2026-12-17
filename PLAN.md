@@ -49,7 +49,7 @@ Decisions: name **Gallop** (package root `Gallop.*`, repo `Gallop`); v1 = full-f
 - `git status`/`git ls-files | grep -i mcp` returns nothing before first push.
 
 ## Open items to confirm during execution
-License choice; repo private vs public; minimum OpenEdge version supported (assume 12.2+; note TLS1.3 needs 12.x).
+License choice; repo private vs public; minimum OpenEdge version supported: **decided 2026-12-17: 12.8+** (the only release the author can test; no code for older releases).
 
 ## Addendum: TDD, Linux/Docker, releases
 
