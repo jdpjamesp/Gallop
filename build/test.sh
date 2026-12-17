@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Run ABLUnit tests headless. Usage: build/test.sh <PROPATH-relative test .cls> [more...]
+# With no args, runs every *Test.cls under tests/. Exits non-zero on failure.
+set -u
+cd "$(dirname "$0")/.."
+DLC="${DLC:-C:/Progress/OpenEdge}"
+CORE=$(ls -d "$USERPROFILE"/.vscode/extensions/kherring.ablunit-test-runner-*/resources/VSCodeTestRunner/ABLUnitCore.p 2>/dev/null | sort | tail -1)
+[ -f "$CORE" ] || { echo "ABLUnitCore.p not found (install kherring.ablunit-test-runner)"; exit 3; }
+if [ $# -eq 0 ]; then
+  set -- $(cd tests && find . -name '*Test.cls' | sed 's|^\./||' | sort)
+fi
+mkdir -p ablunit
+
+# Local HTTP server for the integration tests (stopped on exit; only the one we started).
+PORT="${GALLOP_TEST_PORT:-8765}"
+python tests/server/server.py "$PORT" &
+SERVER_PID=$!
+trap 'kill $SERVER_PID 2>/dev/null' EXIT
+export GALLOP_TEST_SERVER="http://127.0.0.1:$PORT"
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  python -c "import socket,sys; socket.create_connection(('127.0.0.1',$PORT),0.5)" 2>/dev/null && break
+  sleep 0.3
+done
+TESTS=""
+for t in "$@"; do TESTS="$TESTS{\"test\":\"$t\"},"; done
+OUT="$(pwd -W)/ablunit"
+cat > ablunit/ablunit.json <<JSON
+{"options":{"output":{"location":"$OUT","filename":"results.xml","format":"xml","writeJson":true,"updateFile":"updates.log"},
+"quitOnEnd":true,"writeLog":false,"showErrorMessage":true,"throwError":true},
+"tests":[${TESTS%,}]}
+JSON
+rm -f ablunit/results.xml
+export PROPATH="$(dirname "$CORE");src;tests;$DLC/gui/netlib/OpenEdge.Net.pl"
+MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -p "$CORE" -T ablunit -cpinternal utf-8 -cpstream utf-8 -param "CFG=ablunit/ablunit.json ALIASES= ATTR_ABLUNIT_EVENT_FILE=ablunit/updates.log" | grep -v '^ABLUNIT_STATUS={"action":"\(TEST_\|COMPLETE\)'
+[ -f ablunit/results.xml ] || { echo "No results.xml - see ablunit/updates.log"; exit 2; }
+python - <<'PY'
+import xml.etree.ElementTree as E
+r=E.parse('ablunit/results.xml').getroot()
+bad=0;n=0
+for tc in r.iter('testcase'):
+    n+=1
+    f=tc.find('failure') or tc.find('error')
+    f=tc.find('failure') if tc.find('failure') is not None else tc.find('error')
+    if f is not None:
+        bad+=1;print('FAIL',tc.get('classname'),tc.get('name'),'-',(f.get('message') or f.text or '')[:300])
+print(f'{n-bad} passed, {bad} failed ({n} total)')
+raise SystemExit(1 if bad or n==0 else 0)
+PY

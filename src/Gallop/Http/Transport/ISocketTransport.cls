@@ -1,0 +1,18 @@
+/* The seam between the HTTP logic and the network. Production code uses SocketTransport;
+   unit tests use an in-memory fake so parsing, redirects, pooling etc. need no sockets. */
+using Gallop.Http.ByteBuffer.
+
+interface Gallop.Http.Transport.ISocketTransport:
+
+    method public void Connect(pcHost as character, piPort as integer, plSecure as logical).
+
+    /* Send every byte of poData (blocks until written). */
+    method public void Write(poData as ByteBuffer).
+
+    /* Read whatever is available (blocking) into pmBuffer, at most piMaxBytes.
+       Returns the byte count; 0 means the peer closed the connection. */
+    method public int64 Read(pmBuffer as memptr, piMaxBytes as int64).
+
+    method public void Close().
+
+end interface.

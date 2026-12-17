@@ -1,0 +1,206 @@
+/* Leak checks. Project rule: the library must not leak anything - memptrs, socket handles or objects.
+   ByteBuffer:AllocatedBytes tracks every live ByteBuffer allocation; session:first-socket tracks sockets.
+   Each scenario runs in a helper method so everything it created is out of scope when we measure. */
+using OpenEdge.Core.Assert.
+using Gallop.Http.ByteBuffer.
+using Gallop.Http.Client.
+using Gallop.Http.RequestBuilder.
+using Gallop.Http.Response.
+using Gallop.Http.Support.Bytes.
+using Gallop.Http.Support.FakeTransport.
+using Gallop.Http.Wire.RequestWriter.
+using Gallop.Http.Wire.ResponseParser.
+
+block-level on error undo, throw.
+
+class Gallop.Http.LeakTest:
+
+    define private variable cCrLf as character no-undo.
+    define private variable cBase as character no-undo.
+
+    constructor public LeakTest():
+        cCrLf = chr(13) + chr(10).
+        cBase = os-getenv("GALLOP_TEST_SERVER").
+        if cBase = ? or cBase = "" then cBase = "http://127.0.0.1:8765".
+    end constructor.
+
+    method private void AssertNoLeak(piBaseline as int64):
+        Assert:Equals(piBaseline, ByteBuffer:AllocatedBytes).
+        Assert:IsFalse(valid-handle(session:first-socket)).
+    end method.
+
+    /* ---- ByteBuffer ---- */
+
+    @Test.
+    method public void BufferIsFreedWhenDeleted():
+        define variable iBase as int64      no-undo.
+        define variable oBuf  as ByteBuffer no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        oBuf = new ByteBuffer(1000).
+        Assert:IsTrue(ByteBuffer:AllocatedBytes > iBase).
+        delete object oBuf.
+        AssertNoLeak(iBase).
+    end method.
+
+    method private void BufferWorkout():
+        define variable oBuf  as ByteBuffer no-undo.
+        define variable oCopy as ByteBuffer no-undo.
+        define variable mData as memptr     no-undo.
+        define variable lcOut as longchar   no-undo.
+        define variable i     as integer    no-undo.
+        oBuf = new ByteBuffer(4).
+        mData = Bytes:Of("0123456789").
+        do i = 1 to 50:
+            oBuf:Append(mData, 1, 10).      /* forces repeated growth */
+        end.
+        set-size(mData) = 0.
+        oCopy = new ByteBuffer().
+        oCopy:AppendBuffer(oBuf).
+        oCopy:AppendLongchar("héllo", "utf-8").
+        lcOut = oCopy:AsLongchar("utf-8").
+        oBuf:SaveTo(session:temp-directory + "/gallop-leak.bin").
+        os-delete value(session:temp-directory + "/gallop-leak.bin").
+    end method.
+
+    @Test.
+    method public void BufferIsFreedWhenItGoesOutOfScope():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        BufferWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
+    /* ---- parser / writer ---- */
+
+    method private void ParseWorkout():
+        define variable oP     as ResponseParser no-undo.
+        define variable mData  as memptr         no-undo.
+        define variable cWire  as character      no-undo.
+        define variable i      as integer        no-undo.
+        define variable cBad   as character      no-undo extent 4.
+
+        cBad[1] = "garbage" + cCrLf + cCrLf.
+        cBad[2] = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: x" + cCrLf + cCrLf.
+        cBad[3] = "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf.
+        cBad[4] = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 100" + cCrLf + cCrLf + "short".
+
+        do i = 1 to 50:
+            /* good, byte at a time */
+            oP = new ResponseParser().
+            cWire = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 20" + cCrLf + cCrLf + "01234567890123456789".
+            do while not oP:IsComplete:
+                mData = Bytes:Of(substring(cWire, 1, 1)).
+                cWire = substring(cWire, 2).
+                oP:Feed(mData, 1).
+                set-size(mData) = 0.
+            end.
+            /* each failure mode */
+            do on error undo, leave:
+                oP = new ResponseParser().
+                mData = Bytes:Of(cBad[(i mod 4) + 1]).
+                oP:Feed(mData, get-size(mData)).
+                oP:Finish().
+                catch e as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+                finally:
+                    set-size(mData) = 0.
+                end finally.
+            end.
+        end.
+    end method.
+
+    @Test.
+    method public void ParserDoesNotLeakOnSuccessOrFailure():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        ParseWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
+    method private void WriteWorkout():
+        define variable oBuf as ByteBuffer no-undo.
+        define variable i    as integer    no-undo.
+        do i = 1 to 50:
+            oBuf = RequestWriter:Write(RequestBuilder:Post("http://example.com/x"):Body("body " + string(i), "text/plain"):Build()).
+            do on error undo, leave:
+                RequestWriter:Write(RequestBuilder:Get("http://example.com/"):Header("X", "a" + chr(10)):Build()).
+                catch e as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+        end.
+    end method.
+
+    @Test.
+    method public void WriterDoesNotLeak():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        WriteWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
+    /* ---- client over the fake transport ---- */
+
+    method private void ClientWorkout(poFake as FakeTransport, pcResponse as character):
+        define variable oResp as Response no-undo.
+        poFake:Enqueue(pcResponse).
+        do on error undo, leave:
+            oResp = new Client(poFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
+            catch e as Progress.Lang.Error:
+                /* expected for the failure cases */
+            end catch.
+        end.
+    end method.
+
+    @Test.
+    method public void ClientClosesTransportAndFreesBuffersOnEveryPath():
+        define variable iBase  as int64         no-undo.
+        define variable oFake  as FakeTransport no-undo.
+        define variable cCases as character     no-undo extent 4.
+        define variable i      as integer       no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        cCases[1] = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 5" + cCrLf + cCrLf + "hello".
+        cCases[2] = "HTTP/1.0 200 OK" + cCrLf + cCrLf + "until close".
+        cCases[3] = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 50" + cCrLf + cCrLf + "truncated".
+        cCases[4] = "total garbage" + cCrLf + cCrLf.
+        do i = 1 to 40:
+            oFake = new FakeTransport().
+            ClientWorkout(oFake, cCases[(i mod 4) + 1]).
+            Assert:Equals(1, oFake:CloseCount).
+            Assert:IsFalse(oFake:IsOpen).
+        end.
+        oFake = ?.
+        AssertNoLeak(iBase).
+    end method.
+
+    /* ---- client over the real socket ---- */
+
+    method private void RealWorkout():
+        define variable oClient as Client   no-undo.
+        define variable oResp   as Response no-undo.
+        define variable i       as integer  no-undo.
+        oClient = new Client().
+        do i = 1 to 15:
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/bytes/200000"):Build()).
+            Assert:Equals(200000, integer(oResp:Body:Size)).
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/close-delimited"):Build()).
+            oResp = oClient:Execute(RequestBuilder:Post(cBase + "/echo"):Body("x", "text/plain"):Build()).
+            do on error undo, leave:
+                oClient:Execute(RequestBuilder:Get("http://127.0.0.1:1/"):Build()).   /* refused */
+                catch e as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+        end.
+    end method.
+
+    @Test.
+    method public void RealSocketClientLeaksNeitherSocketsNorBuffers():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        RealWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
+end class.

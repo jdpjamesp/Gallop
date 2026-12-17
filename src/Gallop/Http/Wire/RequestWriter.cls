@@ -1,0 +1,72 @@
+/* Serialises a Request to HTTP/1.1 wire bytes. */
+using Gallop.Http.ByteBuffer.
+using Gallop.Http.HeaderCollection.
+using Gallop.Http.Request.
+using Gallop.Version.
+using Gallop.Http.Errors.InvalidRequestError.
+
+block-level on error undo, throw.
+
+class Gallop.Http.Wire.RequestWriter:
+
+    method public static ByteBuffer Write(poRequest as Request):
+        define variable oHeaders as HeaderCollection no-undo.
+        define variable cHead    as character        no-undo.
+        define variable cCrLf    as character        no-undo.
+        define variable i        as integer          no-undo.
+        define variable lBody    as logical          no-undo.
+        define variable oOut     as ByteBuffer       no-undo.
+        define variable mBody    as memptr           no-undo.
+
+        cCrLf    = chr(13) + chr(10).
+        oHeaders = poRequest:Headers.
+        lBody    = valid-object(poRequest:Body) and poRequest:Body:Size > 0.
+
+        cHead = poRequest:Method + " " + poRequest:Url:PathAndQuery + " HTTP/1.1" + cCrLf.
+        if not oHeaders:Has("Host") then
+            cHead = cHead + "Host: " + poRequest:Url:HostHeader + cCrLf.
+
+        do i = 1 to oHeaders:Count:
+            if oHeaders:NameAt(i) begins "Content-Length" and length(oHeaders:NameAt(i)) = 14 then next.
+            cHead = cHead + CheckedName(oHeaders:NameAt(i)) + ": " + CheckedValue(oHeaders:ValueAt(i)) + cCrLf.
+        end.
+
+        if not oHeaders:Has("User-Agent")      then cHead = cHead + "User-Agent: Gallop/" + Version:Current + cCrLf.
+        if not oHeaders:Has("Accept")          then cHead = cHead + "Accept: */*" + cCrLf.
+        if not oHeaders:Has("Accept-Encoding") then cHead = cHead + "Accept-Encoding: identity" + cCrLf.
+        if not oHeaders:Has("Connection")      then cHead = cHead + "Connection: close" + cCrLf.
+
+        if lBody then
+            cHead = cHead + "Content-Length: " + string(poRequest:Body:Size) + cCrLf.
+        else if lookup(poRequest:Method, "POST,PUT,PATCH") > 0 then
+            cHead = cHead + "Content-Length: 0" + cCrLf.
+
+        cHead = cHead + cCrLf.
+
+        oOut = new ByteBuffer(length(cHead, "RAW") + (if lBody then poRequest:Body:Size else 0)).
+        oOut:AppendLongchar(cHead, "utf-8").
+        if lBody then
+            oOut:AppendBuffer(poRequest:Body).
+        return oOut.
+    end method.
+
+    method private static character CheckedName(pcName as character):
+        define variable i as integer no-undo.
+        if pcName = "" or pcName = ? then
+            undo, throw new InvalidRequestError("Header name is empty").
+        do i = 1 to length(pcName):
+            if asc(substring(pcName, i, 1)) <= 32 or asc(substring(pcName, i, 1)) = 127
+               or index(":()<>@,;\/[]?={}~"", substring(pcName, i, 1)) > 0 then
+                undo, throw new InvalidRequestError(substitute("Illegal character in header name: &1", pcName)).
+        end.
+        return pcName.
+    end method.
+
+    method private static character CheckedValue(pcValue as character):
+        if pcValue = ? then return "".
+        if index(pcValue, chr(13)) > 0 or index(pcValue, chr(10)) > 0 then
+            undo, throw new InvalidRequestError("Header value contains a line break").
+        return pcValue.
+    end method.
+
+end class.

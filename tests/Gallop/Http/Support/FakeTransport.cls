@@ -1,0 +1,68 @@
+/* In-memory ISocketTransport. Queue chunks with Enqueue(); each Read returns bytes from the
+   front chunk only, so tests can script exactly how the "network" splits the response.
+   ASCII chunks only. Doubles as its own factory. */
+using Gallop.Http.ByteBuffer.
+using Gallop.Http.Transport.ISocketTransport.
+using Gallop.Http.Transport.ITransportFactory.
+
+block-level on error undo, throw.
+
+class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportFactory:
+
+    define private temp-table ttChunk no-undo
+        field seq  as integer
+        field data as character
+        index idx is primary unique seq.
+
+    define private variable iNextSeq as integer no-undo initial 1.
+
+    define public property Sent       as ByteBuffer no-undo get. private set.
+    define public property Host       as character  no-undo get. private set.
+    define public property Port       as integer    no-undo get. private set.
+    define public property Secure     as logical    no-undo get. private set.
+    define public property IsOpen     as logical    no-undo get. private set.
+    define public property CloseCount as integer    no-undo get. private set.
+    define public property ReadCount  as integer    no-undo get. private set.
+
+    constructor public FakeTransport():
+        Sent = new ByteBuffer().
+    end constructor.
+
+    method public void Enqueue(pcData as character):
+        create ttChunk.
+        assign ttChunk.seq  = iNextSeq
+               ttChunk.data = pcData
+               iNextSeq     = iNextSeq + 1.
+    end method.
+
+    method public ISocketTransport Create():
+        return this-object.
+    end method.
+
+    method public void Connect(pcHost as character, piPort as integer, plSecure as logical):
+        assign Host = pcHost  Port = piPort  Secure = plSecure  IsOpen = true.
+    end method.
+
+    method public void Write(poData as ByteBuffer):
+        Sent:AppendBuffer(poData).
+    end method.
+
+    method public int64 Read(pmBuffer as memptr, piMaxBytes as int64):
+        define variable iTake as int64 no-undo.
+        ReadCount = ReadCount + 1.
+        find first ttChunk no-error.
+        if not available ttChunk then return 0. /* EOF */
+        iTake = minimum(piMaxBytes, length(ttChunk.data, "RAW")).
+        put-string(pmBuffer, 1, iTake) = substring(ttChunk.data, 1, iTake).
+        if iTake = length(ttChunk.data, "RAW") then
+            delete ttChunk.
+        else
+            ttChunk.data = substring(ttChunk.data, iTake + 1).
+        return iTake.
+    end method.
+
+    method public void Close():
+        assign IsOpen = false  CloseCount = CloseCount + 1.
+    end method.
+
+end class.

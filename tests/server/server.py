@@ -1,0 +1,78 @@
+"""Local HTTP test server for Gallop integration tests (stdlib only).
+
+Usage: python tests/server/server.py [port]   (default 8765, binds 127.0.0.1 only)
+"""
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):  # keep test output quiet
+        pass
+
+    def _send(self, status, body=b"", ctype="text/plain; charset=utf-8", extra=None,
+              length=True, send_body=True):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        if length:
+            self.send_header("Content-Length", str(len(body)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if send_body and status not in (204, 304):
+            self.wfile.write(body)
+        self.close_connection = True
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return self.rfile.read(n) if n else b""
+
+    def _route(self, send_body=True):
+        path = self.path.split("?", 1)[0]
+        if path == "/hello":
+            self._send(200, b"hello", send_body=send_body)
+        elif path == "/echo":
+            body = self._body()
+            payload = {
+                "method": self.command,
+                "path": self.path,
+                "headers": {k: v for k, v in self.headers.items()},
+                "body": body.decode("utf-8", "replace"),
+                "bodyLength": len(body),
+            }
+            self._send(200, json.dumps(payload).encode(), "application/json",
+                       send_body=send_body)
+        elif path.startswith("/status/"):
+            code = int(path.rsplit("/", 1)[1])
+            self._send(code, ("status %d" % code).encode(), send_body=send_body)
+        elif path.startswith("/bytes/"):
+            n = int(path.rsplit("/", 1)[1])
+            unit = bytes(range(256))
+            data = (unit * (n // 256 + 1))[:n]
+            self._send(200, data, "application/octet-stream", send_body=send_body)
+        elif path == "/close-delimited":
+            self._send(200, b"until the socket closes", length=False, send_body=send_body)
+        elif path == "/unicode":
+            self._send(200, "héllo wörld".encode("utf-8"), send_body=send_body)
+        else:
+            self._send(404, b"not found", send_body=send_body)
+
+    def do_GET(self):
+        self._route()
+
+    def do_HEAD(self):
+        self._route(send_body=False)
+
+    def do_POST(self):
+        self._route()
+
+    do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_POST
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
