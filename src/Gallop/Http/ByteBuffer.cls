@@ -75,7 +75,7 @@ class Gallop.Http.ByteBuffer:
     /* Append piLength bytes of pmSource starting at 1-based piOffset. */
     method public void Append(pmSource as memptr, piOffset as int64, piLength as int64):
         if piLength <= 0 then return.
-        Reserve(piLength).
+        if Size + piLength > iCapacity then Reserve(piLength).   /* inline test: this runs once per chunk/read */
         copy-lob from pmSource starting at piOffset for piLength to mBuf overlay at Size + 1 no-convert.
         Size = Size + piLength.
     end method.

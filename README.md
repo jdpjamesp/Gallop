@@ -47,41 +47,44 @@ error handling and timeouts, compression and tracing. Run one with `build/exampl
 - Developed test-first with ABLUnit.
 
 ## Performance
-Download time (median ms; 500 MB is a single run), localhost against `tests/server/server.py`, keep-alive, 16 KB chunks,
-OpenEdge 12.8 on Windows. "Stock" is `OpenEdge.Net.HTTP.ClientBuilder`; ".NET" is `System.Net.Http.HttpClient` via the CLR bridge.
-Reproduce with `bench/Benchmark.p` (see its header).
+Download time (median ms), localhost against `tests/server/server.py`, keep-alive, 16 KB chunks, OpenEdge 12.8. Each client
+was measured in its own process. "Stock" is `OpenEdge.Net.HTTP.ClientBuilder`; ".NET" is `System.Net.Http.HttpClient` via the CLR
+bridge. 500 MB is three runs. Reproduce with `bench/Benchmark.p` (see its header; Linux needs `-clrnetcore` and a .NET 6 runtime
+for the .NET column).
+
+Windows:
 
 | Size | Framing | Gallop | Stock OpenEdge.Net | .NET HttpClient |
 |---|---|---:|---:|---:|
-| 1 KB | Content-Length | 2 | 63 | 1 |
+| 1 KB | Content-Length | 3 | 63 | 1 |
 | 1 KB | chunked | 3 | 78 | 1 |
-| 1 MB | Content-Length | 6 | 454 | 10 |
-| 1 MB | chunked | 10 | 546 | 5 |
-| 50 MB | Content-Length | **63** | 17,078 | 172 |
-| 50 MB | chunked | 252 | 18,064 | 279 |
-| 500 MB | Content-Length | **690** | 201,244 | 1,635 |
-| 500 MB | chunked | 2,338 | 184,800 | 2,281 |
+| 1 MB | Content-Length | 5 | 454 | 5 |
+| 1 MB | chunked | 6 | 546 | 6 |
+| 50 MB | Content-Length | **90** | 17,078 | 161 |
+| 50 MB | chunked | **173** | 18,064 | 314 |
+| 500 MB | Content-Length | **997** | 201,244 | 1,570 |
+| 500 MB | chunked | **1,429** | 184,800 | 2,323 |
 
-On Linux (OpenEdge 12.8.12 for Linux in Docker on the same machine; .NET 6 `HttpClient` via the CLR bridge, started with `-clrnetcore`; median ms; Gallop and .NET from one run, stock from an earlier one):
+Linux (OpenEdge 12.8.12 for Linux in Docker on the same machine; the stock column is from an earlier run, and "not run" means it
+takes over three minutes):
 
 | Size | Framing | Gallop | Stock OpenEdge.Net | .NET HttpClient |
 |---|---|---:|---:|---:|
 | 1 KB | Content-Length | 44 | 114 | 44 |
-| 1 KB | chunked | 44 | 109 | 43 |
-| 1 MB | Content-Length | 2 | 479 | 2 |
-| 1 MB | chunked | 3 | 666 | 4 |
-| 50 MB | Content-Length | **53** | 19,762 | 78 |
-| 50 MB | chunked | 166 | 28,164 | **86** |
-| 500 MB | Content-Length | **478** | not run | 1,013 |
-| 500 MB | chunked | 1,600 | not run | **832** |
+| 1 KB | chunked | 44 | 109 | 44 |
+| 1 MB | Content-Length | 2 | 479 | 3 |
+| 1 MB | chunked | 2 | 666 | 3 |
+| 50 MB | Content-Length | **57** | 19,762 | 85 |
+| 50 MB | chunked | 133 | 28,164 | 125 |
+| 500 MB | Content-Length | **532** | not run | 1,230 |
+| 500 MB | chunked | **1,232** | not run | 1,650 |
 
-The 44 ms at 1 KB is a Nagle/delayed-ACK stall caused by the Python test server sending headers and body separately
-(every client sees it), not a client cost. On Linux Gallop beats .NET on Content-Length bodies (about 2x at 500 MB) but
-.NET is about 2x faster on large chunked bodies.
+The 44 ms at 1 KB on Linux is a Nagle/delayed-ACK stall from the Python test server sending headers and body separately (every
+client sees it), not a client cost. The machine's load varies between runs, so treat differences under about 20% as noise.
 
-Gallop is 70-400x faster than the stock client from 1 MB up, and level with or faster than .NET on Content-Length
-bodies; .NET is faster on large chunked bodies on Linux. Compressed responses inflate at roughly 10 MB/s of output;
-see [docs/COMPRESSION.md](docs/COMPRESSION.md).
+Gallop is 70-400x faster than the stock client from 1 MB up, and level with or faster than .NET on large bodies. Chunked bodies
+of unknown size are collected in 4 MB segments and copied once into an exactly sized buffer, which is what keeps them close to
+Content-Length speed. Compressed responses inflate at roughly 10 MB/s of output; see [docs/COMPRESSION.md](docs/COMPRESSION.md).
 
 ## Layout
 | Path | Purpose |

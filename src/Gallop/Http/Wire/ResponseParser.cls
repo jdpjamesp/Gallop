@@ -1,6 +1,7 @@
 /* Incremental HTTP/1.x response parser. Feed it bytes as they arrive from the socket, in any
    split; it scans only the header bytes one by one and bulk-copies the body. */
 using Gallop.Http.ByteBuffer.
+using Progress.Collections.List.
 using Gallop.Http.HeaderCollection.
 using Gallop.Http.Errors.ProtocolError.
 
@@ -24,6 +25,17 @@ class Gallop.Http.Wire.ResponseParser:
     define private variable iExpected     as int64      no-undo.
     define private variable cLine         as character  no-undo. /* current chunk/trailer line */
     define private variable iChunkLeft    as int64      no-undo. /* bytes left in the current chunk */
+    define private variable iSizeVal      as int64      no-undo. /* chunk size being parsed */
+    define private variable iSizeDigits   as integer    no-undo.
+    define private variable iSizeMode     as integer    no-undo. /* 0 leading, 1 digits, 2 trailing space, 3 extension */
+    define private variable iSizeLen      as integer    no-undo. /* bytes in the size line so far */
+    /* Fast path: servers repeat the same size line, so the last "<end of chunk>CRLF<size line>CRLF" bytes are remembered
+       and matched with one compare instead of a byte walk. Any difference falls back to the byte parser. */
+    define private variable cLastSep      as character  no-undo.
+    define private variable iLastSepLen   as integer    no-undo.
+    define private variable iLastVal      as int64      no-undo.
+    define private variable iSepStart     as int64      no-undo initial ?.
+    define private variable iLineStart    as int64      no-undo initial ?.
     define private variable lKeepAlive    as logical    no-undo. /* peer allows connection reuse */
 
     define public property StatusCode   as integer          no-undo get. private set.
@@ -49,6 +61,12 @@ class Gallop.Http.Wire.ResponseParser:
             return iState = {&st-done} and lKeepAlive and ExtraBytes = 0.
         end get.
 
+    /* Chunked and read-until-close bodies have no size hint, so doubling one buffer would copy the data several times.
+       Instead they are collected in fixed segments and copied once, exactly sized, when the body ends. */
+    define public property SegmentSize as int64 no-undo initial 4194304 get. set.
+    define private variable oCur  as ByteBuffer          no-undo.
+    define private variable oSegs as List<ByteBuffer>    no-undo.
+
     define public property IsComplete as logical no-undo
         get():
             return iState = {&st-done}.
@@ -57,6 +75,10 @@ class Gallop.Http.Wire.ResponseParser:
     constructor public ResponseParser():
         this-object(false).
     end constructor.
+
+    destructor public ResponseParser():
+        DiscardSegments().
+    end destructor.
 
     /* plHeadRequest: the response answers a HEAD request, so it never has a body. */
     constructor public ResponseParser(plHeadRequest as logical):
@@ -123,10 +145,62 @@ class Gallop.Http.Wire.ResponseParser:
                 undo, throw new ProtocolError(substitute("Connection closed after &1 of &2 body bytes",
                                                          Body:Size, iExpected)).
             when {&st-close} then
-                iState = {&st-done}.
+                assign iState = {&st-done}.
             when {&st-chunk-size} or when {&st-chunk-data} or when {&st-chunk-end} or when {&st-trailer} then
                 undo, throw new ProtocolError("Connection closed before the final chunk").
         end case.
+        if iState = {&st-done} then Assemble().
+    end method.
+
+    /* Append body bytes of an unsized body (chunked or read-until-close) to the current segment. */
+    method private void AppendBody(pmData as memptr, piOffset as int64, piLength as int64):
+        if oCur:Size + piLength > SegmentSize and oCur:Size > 0 then
+        do:
+            if not valid-object(oSegs) then oSegs = new List<ByteBuffer>().
+            oSegs:Add(oCur).
+            oCur = new ByteBuffer(maximum(SegmentSize, piLength)).
+        end.
+        oCur:Append(pmData, piOffset, piLength).
+    end method.
+
+    /* The body is complete: join the segments into one exactly sized buffer, releasing each as soon as it is copied. */
+    method private void Assemble():
+        define variable oAll   as ByteBuffer no-undo.
+        define variable oSeg   as ByteBuffer no-undo.
+        define variable iTotal as int64      no-undo.
+        define variable i      as integer    no-undo.
+        if not valid-object(oSegs) then return.
+        do on error undo, throw:
+            do i = 1 to oSegs:Count:
+                iTotal = iTotal + oSegs:Get(i):Size.
+            end.
+            iTotal = iTotal + oCur:Size.
+            oAll = new ByteBuffer(maximum(iTotal, 1)).
+            do i = 1 to oSegs:Count:
+                oSeg = oSegs:Get(i).
+                oAll:AppendBuffer(oSeg).
+                delete object oSeg.
+            end.
+            oAll:AppendBuffer(oCur).
+            delete object oCur.
+            assign oSegs = ?  oCur = ?  Body = oAll.
+            catch e as Progress.Lang.Error:
+                DiscardSegments().
+                undo, throw e.
+            end catch.
+        end.
+    end method.
+
+    /* Free any collected segments (error paths and the destructor). */
+    method private void DiscardSegments():
+        define variable i    as integer    no-undo.
+        define variable oSeg as ByteBuffer no-undo.
+        if valid-object(oSegs) then
+        do i = 1 to oSegs:Count:
+            oSeg = oSegs:Get(i).
+            if valid-object(oSeg) then delete object oSeg.
+        end.
+        oSegs = ?.
     end method.
 
     method private void FeedBody(pmData as memptr, piOffset as int64, piLength as int64):
@@ -139,7 +213,7 @@ class Gallop.Http.Wire.ResponseParser:
             if Body:Size >= iExpected then iState = {&st-done}.
         end.
         else if iState = {&st-close} then
-            Body:Append(pmData, piOffset, piLength).
+            AppendBody(pmData, piOffset, piLength).
         else
             FeedChunked(pmData, piOffset, piLength).
     end method.
@@ -150,18 +224,82 @@ class Gallop.Http.Wire.ResponseParser:
         define variable iEnd  as int64   no-undo.
         define variable iTake as int64   no-undo.
         define variable iB    as integer no-undo.
+        define variable iDig  as integer no-undo.
         iPos = piOffset.
         iEnd = piOffset + piLength - 1.
+        assign iSepStart = ?  iLineStart = ?.
         do while iPos <= iEnd and iState <> {&st-done}:
             if iState = {&st-chunk-data} then
             do:
                 iTake = minimum(iEnd - iPos + 1, iChunkLeft).
-                Body:Append(pmData, iPos, iTake).
+                if oCur:Size + iTake > SegmentSize and oCur:Size > 0 then
+                    AppendBody(pmData, iPos, iTake).
+                else
+                    oCur:Append(pmData, iPos, iTake).
                 assign iPos       = iPos + iTake
                        iChunkLeft = iChunkLeft - iTake.
                 if iChunkLeft = 0 then
-                    assign iState = {&st-chunk-end}
-                           cLine  = "".
+                    assign iState    = {&st-chunk-end}
+                           iSepStart = iPos.
+            end.
+            else if iState = {&st-chunk-end} and iLastSepLen > 0 and iEnd - iPos + 1 >= iLastSepLen
+                    and get-string(pmData, iPos, iLastSepLen) = cLastSep then
+                /* the usual case: same separator and size line as last time */
+                assign iPos       = iPos + iLastSepLen
+                       iChunkLeft = iLastVal
+                       iState     = {&st-chunk-data}.
+            else if iState = {&st-chunk-size} then
+            do:
+                /* "<hex>[;ext]" parsed straight from the bytes: no string building on the per-chunk path. */
+                iB = get-byte(pmData, iPos).
+                iPos = iPos + 1.
+                iSizeLen = iSizeLen + 1.
+                if iSizeLen = 1 then iLineStart = iPos - 1.
+                if iSizeLen > 8192 then
+                    undo, throw new ProtocolError("Chunk size line is too long").
+                if iB = 10 then
+                do:
+                    if iSizeDigits = 0 then
+                        undo, throw new ProtocolError("Invalid chunk size: empty").
+                    if iSepStart <> ? and iLineStart <> ? and iSizeVal > 0 and iSizeLen < 40 then
+                        assign cLastSep    = get-string(pmData, iSepStart, iPos - iSepStart)
+                               iLastSepLen = iPos - iSepStart
+                               iLastVal    = iSizeVal.
+                    assign iChunkLeft = iSizeVal
+                           iState     = (if iChunkLeft = 0 then {&st-trailer} else {&st-chunk-data})
+                           iSizeVal = 0  iSizeDigits = 0  iSizeMode = 0  iSizeLen = 0
+                           cLine = "".
+                end.
+                else if iSizeMode = 3 then
+                    next.   /* inside an extension: ignored */
+                else if iB = 32 or iB = 9 or iB = 13 then
+                do:
+                    if iSizeDigits > 0 then iSizeMode = 2.
+                end.
+                else if iB = 59 then
+                    iSizeMode = 3.
+                else
+                do:
+                    if iB >= 48 and iB <= 57 then iDig = iB - 48.
+                    else if iB >= 65 and iB <= 70 then iDig = iB - 55.
+                    else if iB >= 97 and iB <= 102 then iDig = iB - 87.
+                    else iDig = -1.
+                    if iDig < 0 or iSizeMode = 2 or iSizeDigits >= 15 then
+                        undo, throw new ProtocolError(substitute("Invalid chunk size (byte &1)", iB)).
+                    assign iSizeVal    = iSizeVal * 16 + iDig
+                           iSizeDigits = iSizeDigits + 1
+                           iSizeMode   = 1.
+                end.
+            end.
+            else if iState = {&st-chunk-end} then
+            do:
+                /* the CRLF (or bare LF) that closes the chunk data */
+                iB = get-byte(pmData, iPos).
+                iPos = iPos + 1.
+                if iB = 10 then
+                    iState = {&st-chunk-size}.
+                else if iB <> 13 then
+                    undo, throw new ProtocolError("Chunk data is not followed by CRLF").
             end.
             else
             do:
@@ -179,52 +317,18 @@ class Gallop.Http.Wire.ResponseParser:
         end.
         if iPos <= iEnd then
             ExtraBytes = ExtraBytes + iEnd - iPos + 1.
+        if iState = {&st-done} then Assemble().
     end method.
 
-    /* cLine holds one complete line (LF seen). */
+    /* cLine holds one complete trailer line (LF seen); size lines and chunk ends are parsed from bytes. */
     method private void ChunkLine():
         if length(cLine) > 0 and substring(cLine, length(cLine), 1) = chr(13) then
             cLine = substring(cLine, 1, length(cLine) - 1).
-        case iState:
-            when {&st-chunk-size} then
-            do:
-                iChunkLeft = ParseChunkSize(cLine).
-                iState = (if iChunkLeft = 0 then {&st-trailer} else {&st-chunk-data}).
-            end.
-            when {&st-chunk-end} then
-            do:
-                if cLine <> "" then
-                    undo, throw new ProtocolError("Chunk data is not followed by CRLF").
-                iState = {&st-chunk-size}.
-            end.
-            when {&st-trailer} then
-            do:
-                if cLine = "" then
-                    iState = {&st-done}.
-                else
-                    AddHeaderLine(cLine).
-            end.
-        end case.
+        if cLine = "" then
+            iState = {&st-done}.
+        else
+            AddHeaderLine(cLine).
         cLine = "".
-    end method.
-
-    method private int64 ParseChunkSize(pcLine as character):
-        define variable cHex  as character no-undo.
-        define variable iSemi as integer   no-undo.
-        define variable iVal  as int64     no-undo.
-        define variable iDig  as integer   no-undo.
-        define variable i     as integer   no-undo.
-        iSemi = index(pcLine, ";").
-        cHex  = trim(if iSemi > 0 then substring(pcLine, 1, iSemi - 1) else pcLine).
-        if cHex = "" or length(cHex) > 15 then
-            undo, throw new ProtocolError(substitute("Invalid chunk size: &1", pcLine)).
-        do i = 1 to length(cHex):
-            iDig = index("0123456789abcdef", lc(substring(cHex, i, 1))).
-            if iDig = 0 then
-                undo, throw new ProtocolError(substitute("Invalid chunk size: &1", pcLine)).
-            iVal = iVal * 16 + iDig - 1.
-        end.
-        return iVal.
     end method.
 
     method private void AddHeaderLine(pcLine as character):
@@ -291,6 +395,7 @@ class Gallop.Http.Wire.ResponseParser:
             do:
                 /* Transfer-Encoding overrides Content-Length (RFC 9112 6.3) */
                 assign Body   = new ByteBuffer(16384)
+                       oCur   = Body
                        iState = {&st-chunk-size}
                        cLine  = "".
                 return.
@@ -315,6 +420,7 @@ class Gallop.Http.Wire.ResponseParser:
         end.
         else
             assign iState     = {&st-close}
+                   oCur       = Body
                    lKeepAlive = false.   /* the end of the body is the end of the connection */
     end method.
 

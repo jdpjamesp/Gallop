@@ -147,6 +147,57 @@ class Gallop.Http.LeakTest:
     end method.
 
     @Test.
+    method public void SegmentedBodiesLeakNothingOnSuccessOrFailure():
+        define variable iBase as int64 no-undo.
+        define variable oP    as ResponseParser no-undo.
+        define variable i     as integer no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        do i = 1 to 20:
+            /* complete chunked body over many segments */
+            oP = new ResponseParser().
+            oP:SegmentSize = 32.
+            FeedWire(oP, "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf).
+            FeedWire(oP, fill("5" + cCrLf + "hello" + cCrLf, 40) + "0" + cCrLf + cCrLf).
+            /* read-until-close, closed cleanly */
+            oP = new ResponseParser().
+            oP:SegmentSize = 32.
+            FeedWire(oP, "HTTP/1.0 200 OK" + cCrLf + cCrLf + fill("0123456789", 20)).
+            oP:Finish().
+            /* chunked body cut off mid-way, and one with a corrupt separator */
+            do on error undo, leave:
+                oP = new ResponseParser().
+                oP:SegmentSize = 32.
+                FeedWire(oP, "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf + fill("5" + cCrLf + "hello" + cCrLf, 30)).
+                oP:Finish().
+                catch e1 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            do on error undo, leave:
+                oP = new ResponseParser().
+                oP:SegmentSize = 32.
+                FeedWire(oP, "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf + fill("5" + cCrLf + "hello" + cCrLf, 30) + "5" + cCrLf + "helloXX").
+                catch e2 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+        end.
+        oP = ?.
+        AssertNoLeak(iBase).
+    end method.
+
+    method private void FeedWire(poParser as ResponseParser, pcWire as character):
+        define variable mData as memptr no-undo.
+        mData = Bytes:Of(pcWire).
+        do on error undo, throw:
+            poParser:Feed(mData, get-size(mData)).
+            finally:
+                set-size(mData) = 0.
+            end finally.
+        end.
+    end method.
+
+    @Test.
     method public void WriterDoesNotLeak():
         define variable iBase as int64 no-undo.
         iBase = ByteBuffer:AllocatedBytes.

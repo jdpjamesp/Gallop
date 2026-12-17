@@ -90,6 +90,7 @@ class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
     /* SO-RCVTIMEO is in whole seconds (values 1-3 behave as ~2 s); "0" would mean "don't wait at all",
        so "no limit" is expressed as a very large value once a limit has been set. */
     method public void SetReadTimeout(piSeconds as integer):
+        if maximum(piSeconds, 0) = iTimeoutSecs and lTimeoutSet then return.   /* unchanged: skip the socket-option call */
         iTimeoutSecs = maximum(piSeconds, 0).
         ApplyTimeout().
     end method.

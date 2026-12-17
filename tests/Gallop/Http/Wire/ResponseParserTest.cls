@@ -269,6 +269,116 @@ class Gallop.Http.Wire.ResponseParserTest:
         Assert:Equals(cBody, oP:Body:AsCharacter()).
     end method.
 
+    @Test.
+    method public void ChunkSizeToleratesUpperCaseSurroundingSpacesAndBareLf():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + " A " + cCrLf + "0123456789" + cCrLf + "1F" + chr(10) + "abcdefghijklmnopqrstuvwxyz01234" + chr(10) +
+                     "0" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals("0123456789abcdefghijklmnopqrstuvwxyz01234", oP:Body:AsCharacter()).
+    end method.
+
+    @Test.
+    method public void ZeroSizeWithExtensionEndsTheBody():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "2" + cCrLf + "hi" + cCrLf + "0;done=1" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals("hi", oP:Body:AsCharacter()).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void DigitsAfterSpacesInAChunkSizeAreAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "1 2" + cCrLf + "x" + cCrLf).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void EndlessChunkExtensionIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "1;" + fill("x", 9000) + cCrLf + "x" + cCrLf).
+    end method.
+
+    @Test.
+    method public void RepeatedChunkSizesMixedWithOtherSizesDecodeCorrectly():
+        define variable oP   as ResponseParser no-undo.
+        define variable cWire as character no-undo.
+        define variable cWant as character no-undo.
+        define variable i    as integer no-undo.
+        define variable cSz  as character no-undo.
+        oP = new ResponseParser().
+        cWire = ChunkedHead().
+        /* runs of equal-size chunks, then a different size, a differently-cased and extended size line, then equal again */
+        do i = 1 to 12:
+            cWire = cWire + "4" + cCrLf + "abcd" + cCrLf.   cWant = cWant + "abcd".
+        end.
+        cWire = cWire + "6" + cCrLf + "efghij" + cCrLf.      cWant = cWant + "efghij".
+        do i = 1 to 5:
+            cWire = cWire + "4" + cCrLf + "klmn" + cCrLf.   cWant = cWant + "klmn".
+        end.
+        cWire = cWire + "00A;x=1" + cCrLf + "0123456789" + cCrLf.   cWant = cWant + "0123456789".
+        do i = 1 to 5:
+            cWire = cWire + "A" + cCrLf + "ABCDEFGHIJ" + cCrLf.   cWant = cWant + "ABCDEFGHIJ".
+        end.
+        cWire = cWire + "0" + cCrLf + cCrLf.
+        /* feed it in awkward pieces so some separators are cut mid-way */
+        FeedText(oP, substring(cWire, 1, 100)).
+        FeedText(oP, substring(cWire, 101, 7)).
+        FeedText(oP, substring(cWire, 108, 33)).
+        FeedText(oP, substring(cWire, 141)).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals(cWant, oP:Body:AsCharacter()).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void CachedSizeLineDoesNotHideACorruptSeparator():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "4" + cCrLf + "abcd" + cCrLf + "4" + cCrLf + "abcd" + cCrLf + "4" + cCrLf + "abcd" + cCrLf +
+                     "4" + cCrLf + "abcd" + "X" + cCrLf + "4" + cCrLf + "abcd" + cCrLf).
+    end method.
+
+    @Test.
+    method public void ChunkedBodyIsJoinedFromSegmentsInOrder():
+        define variable oP    as ResponseParser no-undo.
+        define variable cWire as character      no-undo.
+        define variable cBody as character      no-undo.
+        define variable cPart as character      no-undo.
+        define variable i     as integer        no-undo.
+        oP = new ResponseParser().
+        oP:SegmentSize = 64.   /* tiny, so a few hundred bytes span many segments */
+        FeedText(oP, ChunkedHead()).
+        do i = 1 to 200:
+            cPart = fill(chr(96 + (i mod 26) + 1), i mod 40 + 1).
+            cBody = cBody + cPart.
+            FeedText(oP, ToHex(length(cPart)) + cCrLf + cPart + cCrLf).
+        end.
+        FeedText(oP, "0" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals(length(cBody), oP:Body:Size).
+        Assert:Equals(cBody, oP:Body:AsCharacter()).
+    end method.
+
+    @Test.
+    method public void ReadUntilCloseBodyIsJoinedFromSegments():
+        define variable oP    as ResponseParser no-undo.
+        define variable cBody as character      no-undo.
+        define variable i     as integer        no-undo.
+        oP = new ResponseParser().
+        oP:SegmentSize = 50.
+        FeedText(oP, "HTTP/1.0 200 OK" + cCrLf + cCrLf).
+        do i = 1 to 100:
+            cBody = cBody + string(i, "999") + ",".
+            FeedText(oP, string(i, "999") + ",").
+        end.
+        oP:Finish().
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals(cBody, oP:Body:AsCharacter()).
+    end method.
+
     @Test(expected="Gallop.Http.Errors.ProtocolError").
     method public void NonHexChunkSizeIsAnError():
         define variable oP as ResponseParser no-undo.
