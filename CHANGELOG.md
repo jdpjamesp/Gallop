@@ -5,5 +5,6 @@ All notable changes to Gallop are documented here. Format follows
 
 ## [Unreleased]
 - Project scaffolding (phase 0).
+- Chunked transfer decoding (extensions, trailers, any split), with leak scenarios.
 - Phase 1: request/response model, request writer, incremental response parser (Content-Length and
   read-until-close), synchronous `Client` over a pluggable socket transport, local test server.

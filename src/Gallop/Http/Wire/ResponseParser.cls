@@ -12,12 +12,18 @@ class Gallop.Http.Wire.ResponseParser:
     &scoped-define st-len   2
     &scoped-define st-close 3
     &scoped-define st-done  4
+    &scoped-define st-chunk-size 5   /* reading a "<hex>[;ext]" line */
+    &scoped-define st-chunk-data 6   /* copying chunk bytes */
+    &scoped-define st-chunk-end  7   /* expecting the CRLF after chunk data */
+    &scoped-define st-trailer    8   /* reading trailer lines up to the blank line */
 
     define private variable iState        as integer    no-undo initial {&st-head}.
     define private variable iMatch        as integer    no-undo. /* progress through CRLFCRLF */
     define private variable lHeadRequest  as logical    no-undo.
     define private variable oHead         as ByteBuffer no-undo.
     define private variable iExpected     as int64      no-undo.
+    define private variable cLine         as character  no-undo. /* current chunk/trailer line */
+    define private variable iChunkLeft    as int64      no-undo. /* bytes left in the current chunk */
 
     define public property StatusCode   as integer          no-undo get. private set.
     define public property ReasonPhrase as character        no-undo get. private set.
@@ -96,6 +102,8 @@ class Gallop.Http.Wire.ResponseParser:
                                                          Body:Size, iExpected)).
             when {&st-close} then
                 iState = {&st-done}.
+            when {&st-chunk-size} or when {&st-chunk-data} or when {&st-chunk-end} or when {&st-trailer} then
+                undo, throw new ProtocolError("Connection closed before the final chunk").
         end case.
     end method.
 
@@ -109,16 +117,107 @@ class Gallop.Http.Wire.ResponseParser:
         end.
         else if iState = {&st-close} then
             Body:Append(pmData, piOffset, piLength).
+        else
+            FeedChunked(pmData, piOffset, piLength).
+    end method.
+
+    /* Chunk data is bulk-copied; only the size/trailer lines are scanned byte by byte. */
+    method private void FeedChunked(pmData as memptr, piOffset as int64, piLength as int64):
+        define variable iPos  as int64   no-undo.
+        define variable iEnd  as int64   no-undo.
+        define variable iTake as int64   no-undo.
+        define variable iB    as integer no-undo.
+        iPos = piOffset.
+        iEnd = piOffset + piLength - 1.
+        do while iPos <= iEnd and iState <> {&st-done}:
+            if iState = {&st-chunk-data} then
+            do:
+                iTake = minimum(iEnd - iPos + 1, iChunkLeft).
+                Body:Append(pmData, iPos, iTake).
+                assign iPos       = iPos + iTake
+                       iChunkLeft = iChunkLeft - iTake.
+                if iChunkLeft = 0 then
+                    assign iState = {&st-chunk-end}
+                           cLine  = "".
+            end.
+            else
+            do:
+                iB = get-byte(pmData, iPos).
+                iPos = iPos + 1.
+                if iB = 10 then
+                    ChunkLine().
+                else
+                do:
+                    if length(cLine) >= 8192 then
+                        undo, throw new ProtocolError("Chunk or trailer line is too long").
+                    cLine = cLine + (if iB >= 32 and iB < 127 or iB = 13 then chr(iB) else "?").
+                end.
+            end.
+        end.
+    end method.
+
+    /* cLine holds one complete line (LF seen). */
+    method private void ChunkLine():
+        if length(cLine) > 0 and substring(cLine, length(cLine), 1) = chr(13) then
+            cLine = substring(cLine, 1, length(cLine) - 1).
+        case iState:
+            when {&st-chunk-size} then
+            do:
+                iChunkLeft = ParseChunkSize(cLine).
+                iState = (if iChunkLeft = 0 then {&st-trailer} else {&st-chunk-data}).
+            end.
+            when {&st-chunk-end} then
+            do:
+                if cLine <> "" then
+                    undo, throw new ProtocolError("Chunk data is not followed by CRLF").
+                iState = {&st-chunk-size}.
+            end.
+            when {&st-trailer} then
+            do:
+                if cLine = "" then
+                    iState = {&st-done}.
+                else
+                    AddHeaderLine(cLine).
+            end.
+        end case.
+        cLine = "".
+    end method.
+
+    method private int64 ParseChunkSize(pcLine as character):
+        define variable cHex  as character no-undo.
+        define variable iSemi as integer   no-undo.
+        define variable iVal  as int64     no-undo.
+        define variable iDig  as integer   no-undo.
+        define variable i     as integer   no-undo.
+        iSemi = index(pcLine, ";").
+        cHex  = trim(if iSemi > 0 then substring(pcLine, 1, iSemi - 1) else pcLine).
+        if cHex = "" or length(cHex) > 15 then
+            undo, throw new ProtocolError(substitute("Invalid chunk size: &1", pcLine)).
+        do i = 1 to length(cHex):
+            iDig = index("0123456789abcdef", lc(substring(cHex, i, 1))).
+            if iDig = 0 then
+                undo, throw new ProtocolError(substitute("Invalid chunk size: &1", pcLine)).
+            iVal = iVal * 16 + iDig - 1.
+        end.
+        return iVal.
+    end method.
+
+    method private void AddHeaderLine(pcLine as character):
+        define variable iColon as integer no-undo.
+        iColon = index(pcLine, ":").
+        if iColon < 2 then
+            undo, throw new ProtocolError(substitute("Malformed header line: &1", pcLine)).
+        Headers:Add(trim(substring(pcLine, 1, iColon - 1)), trim(substring(pcLine, iColon + 1))).
     end method.
 
     /* oHead holds one complete header block ending in CRLFCRLF. */
     method private void ParseHead():
         define variable cHead   as character no-undo.
-        define variable cLine   as character no-undo.
+        define variable cHeadLine   as character no-undo.
         define variable iPos    as integer   no-undo initial 1.
         define variable iEol    as integer   no-undo.
-        define variable iColon  as integer   no-undo.
         define variable cLen    as character no-undo.
+        define variable cCoding as character no-undo.
         define variable lFirst  as logical   no-undo initial true.
 
         cHead = string(oHead:AsLongchar("iso8859-1")).
@@ -128,22 +227,17 @@ class Gallop.Http.Wire.ResponseParser:
         do while iPos <= length(cHead):
             iEol = index(cHead, chr(13) + chr(10), iPos).
             if iEol = 0 then leave.
-            cLine = substring(cHead, iPos, iEol - iPos).
+            cHeadLine = substring(cHead, iPos, iEol - iPos).
             iPos = iEol + 2.
-            if cLine = "" then leave.
+            if cHeadLine = "" then leave.
 
             if lFirst then
             do:
-                ParseStatusLine(cLine).
+                ParseStatusLine(cHeadLine).
                 lFirst = false.
             end.
             else
-            do:
-                iColon = index(cLine, ":").
-                if iColon < 2 then
-                    undo, throw new ProtocolError(substitute("Malformed header line: &1", cLine)).
-                Headers:Add(trim(substring(cLine, 1, iColon - 1)), trim(substring(cLine, iColon + 1))).
-            end.
+                AddHeaderLine(cHeadLine).
         end.
 
         /* interim responses (except 101) carry no final answer: wait for the next head */
@@ -155,8 +249,20 @@ class Gallop.Http.Wire.ResponseParser:
             return.
         end.
 
-        if Headers:Has("Transfer-Encoding") and lc(Headers:Get("Transfer-Encoding")) <> "identity" then
-            undo, throw new ProtocolError("Transfer-Encoding (chunked) is not supported yet").
+        if Headers:Has("Transfer-Encoding") then
+        do:
+            cCoding = lc(trim(Headers:Get("Transfer-Encoding"))).
+            if cCoding = "chunked" then
+            do:
+                /* Transfer-Encoding overrides Content-Length (RFC 9112 6.3) */
+                assign Body   = new ByteBuffer(16384)
+                       iState = {&st-chunk-size}
+                       cLine  = "".
+                return.
+            end.
+            if cCoding <> "identity" then
+                undo, throw new ProtocolError(substitute("Unsupported Transfer-Encoding: &1", cCoding)).
+        end.
 
         if Headers:Has("Content-Length") then
         do:

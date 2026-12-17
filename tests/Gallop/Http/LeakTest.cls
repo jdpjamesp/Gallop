@@ -77,12 +77,15 @@ class Gallop.Http.LeakTest:
         define variable mData  as memptr         no-undo.
         define variable cWire  as character      no-undo.
         define variable i      as integer        no-undo.
-        define variable cBad   as character      no-undo extent 4.
+        define variable cBad   as character      no-undo extent 7.
 
         cBad[1] = "garbage" + cCrLf + cCrLf.
         cBad[2] = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: x" + cCrLf + cCrLf.
-        cBad[3] = "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf.
+        cBad[3] = "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: gzip, chunked" + cCrLf + cCrLf.
         cBad[4] = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 100" + cCrLf + cCrLf + "short".
+        cBad[5] = "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf + "zz" + cCrLf.
+        cBad[6] = "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf + "5" + cCrLf + "hel".
+        cBad[7] = "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf + "3" + cCrLf + "abcXX" + cCrLf.
 
         do i = 1 to 50:
             /* good, byte at a time */
@@ -94,10 +97,15 @@ class Gallop.Http.LeakTest:
                 oP:Feed(mData, 1).
                 set-size(mData) = 0.
             end.
+            oP = new ResponseParser().
+            mData = Bytes:Of("HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf +
+                             "5;x=1" + cCrLf + "hello" + cCrLf + "0" + cCrLf + "T: v" + cCrLf + cCrLf).
+            oP:Feed(mData, get-size(mData)).
+            set-size(mData) = 0.
             /* each failure mode */
             do on error undo, leave:
                 oP = new ResponseParser().
-                mData = Bytes:Of(cBad[(i mod 4) + 1]).
+                mData = Bytes:Of(cBad[(i mod 7) + 1]).
                 oP:Feed(mData, get-size(mData)).
                 oP:Finish().
                 catch e as Progress.Lang.Error:
@@ -185,6 +193,8 @@ class Gallop.Http.LeakTest:
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/bytes/200000"):Build()).
             Assert:Equals(200000, integer(oResp:Body:Size)).
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/close-delimited"):Build()).
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/chunked/150000"):Build()).
+            Assert:Equals(150000, integer(oResp:Body:Size)).
             oResp = oClient:Execute(RequestBuilder:Post(cBase + "/echo"):Body("x", "text/plain"):Build()).
             do on error undo, leave:
                 oClient:Execute(RequestBuilder:Get("http://127.0.0.1:1/"):Build()).   /* refused */

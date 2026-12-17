@@ -98,6 +98,15 @@ class Gallop.Http.ClientIntegrationTest:
         Assert:Equals(5000000, integer(oResp:Body:Size)).
     end method.
 
+    @Test.
+    method public void DecodesChunkedBodyWithExtensionsAndTrailers():
+        define variable oResp as Response no-undo.
+        oResp = Send(RequestBuilder:Get(cBase + "/chunked/100000")).
+        Assert:Equals(100000, integer(oResp:Body:Size)).
+        /* body is the bytes 0..255 repeated: 390 full cycles (32640 each) + bytes 0..159 (12720) */
+        Assert:Equals("12742320", oResp:Headers:Get("X-Checksum")).
+    end method.
+
     @Test(expected="Gallop.Http.Errors.ConnectError").
     method public void ConnectionRefusedIsAConnectError():
         /* port 1 is essentially never listening */

@@ -27,6 +27,20 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         self.close_connection = True
 
+    def _send_chunked(self, data, send_body=True, size=1000):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("Trailer", "X-Checksum")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if send_body:
+            for i in range(0, len(data), size):
+                part = data[i:i + size]
+                self.wfile.write(b"%x;ext=1\r\n" % len(part) + part + b"\r\n")
+            self.wfile.write(b"0\r\nX-Checksum: %d\r\n\r\n" % sum(data))
+        self.close_connection = True
+
     def _body(self):
         n = int(self.headers.get("Content-Length") or 0)
         return self.rfile.read(n) if n else b""
@@ -56,6 +70,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, data, "application/octet-stream", send_body=send_body)
         elif path == "/close-delimited":
             self._send(200, b"until the socket closes", length=False, send_body=send_body)
+        elif path.startswith("/chunked/"):
+            n = int(path.rsplit("/", 1)[1])
+            unit = bytes(range(256))
+            data = (unit * (n // 256 + 1))[:n]
+            self._send_chunked(data, send_body)
         elif path == "/unicode":
             self._send(200, "héllo wörld".encode("utf-8"), send_body=send_body)
         else:

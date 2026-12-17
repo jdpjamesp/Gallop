@@ -128,4 +128,16 @@ class Gallop.Http.ClientTest:
         Assert:IsTrue(index(oFake:Sent:AsCharacter(), "Content-Length: 7") > 0).
     end method.
 
+    @Test.
+    method public void DecodesChunkedResponseSplitAcrossReads():
+        define variable oFake as FakeTransport no-undo.
+        define variable oResp as Response      no-undo.
+        oFake = new FakeTransport().
+        oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf + "5" + cCrLf + "he").
+        oFake:Enqueue("llo" + cCrLf + "6" + cCrLf + " wor").
+        oFake:Enqueue("ld" + cCrLf + "0" + cCrLf + cCrLf).
+        oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
+        Assert:Equals("hello world", oResp:AsText()).
+    end method.
+
 end class.

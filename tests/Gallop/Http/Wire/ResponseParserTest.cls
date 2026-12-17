@@ -151,11 +151,173 @@ class Gallop.Http.Wire.ResponseParserTest:
         FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: abc" + cCrLf + cCrLf).
     end method.
 
-    @Test(expected="Gallop.Http.Errors.ProtocolError").
-    method public void ChunkedIsNotYetSupported():
+    method private character ToHex(piValue as integer):
+        define variable cHex as character no-undo.
+        define variable iVal as integer   no-undo.
+        iVal = piValue.
+        repeat:
+            cHex = substring("0123456789abcdef", iVal mod 16 + 1, 1) + cHex.
+            iVal = truncate(iVal / 16, 0).
+            if iVal = 0 then leave.
+        end.
+        return cHex.
+    end method.
+
+    method private character ChunkedHead():
+        return "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf.
+    end method.
+
+    @Test.
+    method public void DecodesChunkedBody():
         define variable oP as ResponseParser no-undo.
         oP = new ResponseParser().
-        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf).
+        FeedText(oP, ChunkedHead() + "5" + cCrLf + "hello" + cCrLf + "6" + cCrLf + " world" + cCrLf +
+                     "0" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals("hello world", oP:Body:AsCharacter()).
+    end method.
+
+    @Test.
+    method public void ChunkSizesAreHexAndExtensionsAreIgnored():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "A;name=value" + cCrLf + "0123456789" + cCrLf +
+                     "1f" + cCrLf + "abcdefghijklmnopqrstuvwxyz01234" + cCrLf + "0" + cCrLf + cCrLf).
+        Assert:Equals("0123456789abcdefghijklmnopqrstuvwxyz01234", oP:Body:AsCharacter()).
+    end method.
+
+    @Test.
+    method public void ChunkedBodyIsIncompleteUntilTheFinalChunk():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "3" + cCrLf + "abc" + cCrLf).
+        Assert:IsFalse(oP:IsComplete).
+        FeedText(oP, "0" + cCrLf).
+        Assert:IsFalse(oP:IsComplete).
+        FeedText(oP, cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+    end method.
+
+    @Test.
+    method public void ChunkedBodyFedOneByteAtATime():
+        define variable oP    as ResponseParser no-undo.
+        define variable cFull as character      no-undo.
+        define variable i     as integer        no-undo.
+        oP = new ResponseParser().
+        cFull = ChunkedHead() + "4;x=y" + cCrLf + "wiki" + cCrLf + "5" + cCrLf + "pedia" + cCrLf +
+                "0" + cCrLf + "X-Trailer: t" + cCrLf + cCrLf.
+        do i = 1 to length(cFull):
+            Assert:IsFalse(oP:IsComplete).
+            FeedText(oP, substring(cFull, i, 1)).
+        end.
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals("wikipedia", oP:Body:AsCharacter()).
+    end method.
+
+    @Test.
+    method public void ChunkedBodySplitAtEveryOffsetDecodesTheSame():
+        define variable cFull as character      no-undo.
+        define variable oP    as ResponseParser no-undo.
+        define variable i     as integer        no-undo.
+        cFull = ChunkedHead() + "5" + cCrLf + "hello" + cCrLf + "1" + cCrLf + " " + cCrLf +
+                "5" + cCrLf + "world" + cCrLf + "0" + cCrLf + cCrLf.
+        do i = 1 to length(cFull) - 1:
+            oP = new ResponseParser().
+            FeedText(oP, substring(cFull, 1, i)).
+            FeedText(oP, substring(cFull, i + 1)).
+            Assert:IsTrue(oP:IsComplete).
+            Assert:Equals("hello world", oP:Body:AsCharacter()).
+        end.
+    end method.
+
+    @Test.
+    method public void TrailersAreAddedToTheHeaders():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "2" + cCrLf + "ok" + cCrLf + "0" + cCrLf +
+                     "X-Checksum: abc" + cCrLf + "X-Other: 1" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals("abc", oP:Headers:Get("X-Checksum")).
+        Assert:Equals("1", oP:Headers:Get("X-Other")).
+    end method.
+
+    @Test.
+    method public void ChunkedWinsOverContentLength():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 999" + cCrLf +
+                     "Transfer-Encoding: chunked" + cCrLf + cCrLf + "2" + cCrLf + "hi" + cCrLf + "0" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals("hi", oP:Body:AsCharacter()).
+    end method.
+
+    @Test.
+    method public void ManyChunksAcrossManyFeedsRoundTrip():
+        define variable oP    as ResponseParser no-undo.
+        define variable cWire as character      no-undo.
+        define variable cBody as character      no-undo.
+        define variable i     as integer        no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead()).
+        do i = 1 to 300:
+            cWire = fill(chr(96 + (i mod 26) + 1), i mod 50 + 1).
+            cBody = cBody + cWire.
+            FeedText(oP, ToHex(length(cWire)) + cCrLf + cWire + cCrLf).
+        end.
+        FeedText(oP, "0" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals(cBody, oP:Body:AsCharacter()).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void NonHexChunkSizeIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "zz" + cCrLf + "x" + cCrLf).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void EmptyChunkSizeIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + cCrLf).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void AbsurdlyLongChunkSizeIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "FFFFFFFFFFFFFFFFFFFF" + cCrLf).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void MissingCrLfAfterChunkDataIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "3" + cCrLf + "abcXX" + cCrLf).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void FinishInTheMiddleOfAChunkIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "a" + cCrLf + "short").
+        oP:Finish().
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void FinishBeforeTheLastChunkIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "3" + cCrLf + "abc" + cCrLf).
+        oP:Finish().
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ProtocolError").
+    method public void UnsupportedTransferCodingIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: gzip, chunked" + cCrLf + cCrLf).
     end method.
 
 end class.
