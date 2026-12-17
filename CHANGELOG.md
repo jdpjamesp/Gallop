@@ -8,6 +8,8 @@ All notable changes to Gallop are documented here. Format follows
   `Accept-Encoding: gzip, deflate`), decoded-view `Response:Headers` with `RawHeaders`/`WasDecoded`, CRC-32/Adler-32/ISIZE
   checks (`ChecksumLimit`), `MaxDecodedSize` bomb guard, `DecompressionError`/`DecodedSizeLimitError`. See `docs/COMPRESSION.md`.
 - `ByteBuffer` bulk copies use `copy-lob` (one copy instead of four on growth): 50 MB Content-Length download 227 -> 63 ms, chunked 765 -> 252 ms.
+- Live smoke run against real APIs (`build/live.sh`, `tests/live/`): Frankfurter FX, BVG/Transitous transit data,
+  httpbin (gzip, deflate, redirects, 404), jsonplaceholder POST, plain http. Opt-in, needs internet; not in `build/test.sh`.
 - Benchmark harness `bench/Benchmark.p` (Gallop vs stock `OpenEdge.Net` vs .NET `HttpClient`).
 - Project scaffolding (phase 0).
 - Cookies: opt-in `Client.Cookies` (`CookieJar`: host-only/Domain/Path/Secure/Max-Age/Expires, capped) and `Client.DefaultHeaders`.
