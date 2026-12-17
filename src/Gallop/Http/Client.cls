@@ -1,4 +1,5 @@
 /* Synchronous HTTP client with keep-alive connection reuse. */
+using Gallop.Http.Errors.TimeoutError.
 using Gallop.Http.Errors.TooManyRedirectsError.
 using Gallop.Http.Request.
 using Gallop.Http.Response.
@@ -21,6 +22,19 @@ class Gallop.Http.Client:
 
     /* Reuse connections between requests (HTTP/1.1 persistent connections). */
     define public property KeepAlive as logical no-undo initial true
+        get.
+        set.
+
+    /* Longest wait for data on a connection, in whole seconds (0 = unlimited). ABL socket timeouts are
+       whole seconds and values of 1-3 behave as about 2. Connecting has no timeout of its own: ABL
+       blocking sockets cannot bound it, so it ends when the operating system gives up. */
+    define public property ReadTimeout as integer no-undo initial 30
+        get.
+        set.
+
+    /* Deadline for one Execute call including redirects, in whole seconds (0 = none). Checked between
+       reads, so it can overrun by up to one read wait. */
+    define public property TotalTimeout as integer no-undo initial 0
         get.
         set.
 
@@ -60,10 +74,12 @@ class Gallop.Http.Client:
         define variable oCurrent  as Request  no-undo.
         define variable oResp     as Response no-undo.
         define variable iFollowed as integer  no-undo.
+        define variable dtDeadline as datetime-tz no-undo initial ?.
 
+        if TotalTimeout > 0 then dtDeadline = add-interval(now, TotalTimeout, "seconds").
         oCurrent = poRequest.
         do while true:
-            oResp = ExecuteOnce(oCurrent).
+            oResp = ExecuteOnce(oCurrent, dtDeadline).
             oResp:Url = oCurrent:Url.
             if not FollowRedirects or not IsRedirect(oResp) then return oResp.
             if iFollowed >= MaxRedirects then
@@ -110,23 +126,33 @@ class Gallop.Http.Client:
         return oNew.
     end method.
 
-    method private Response ExecuteOnce(poRequest as Request):
+    /* Seconds a read may wait now: the read timeout, tightened to what is left of the total deadline. */
+    method private integer SecondsAllowed(pdtDeadline as datetime-tz):
+        define variable iLeft as integer no-undo.
+        if pdtDeadline = ? then return ReadTimeout.
+        iLeft = integer(truncate((interval(pdtDeadline, now, "milliseconds") + 999) / 1000, 0)).   /* round up */
+        if iLeft <= 0 then
+            undo, throw new TimeoutError(substitute("Request exceeded its total timeout of &1 seconds", TotalTimeout)).
+        return (if ReadTimeout > 0 and ReadTimeout < iLeft then ReadTimeout else iLeft).
+    end method.
+
+    method private Response ExecuteOnce(poRequest as Request, pdtDeadline as datetime-tz):
         define variable oResp  as Response no-undo.
         define variable lRetry as logical  no-undo.
 
-        oResp = Attempt(poRequest, output lRetry).
+        oResp = Attempt(poRequest, pdtDeadline, output lRetry).
         if lRetry then
         do:
             /* a pooled connection had died quietly: drop its idle siblings and go again, fresh */
             Pool:CloseIdle(poRequest:Url:Host, poRequest:Url:Port, poRequest:Url:IsSecure).
-            oResp = Attempt(poRequest, output lRetry).
+            oResp = Attempt(poRequest, pdtDeadline, output lRetry).
         end.
         return oResp.
     end method.
 
     /* One try. plRetry is set (and ? returned) only when a reused connection of an idempotent request
        turned out dead before any response byte arrived; that is safe to repeat. */
-    method private Response Attempt(poRequest as Request, output plRetry as logical):
+    method private Response Attempt(poRequest as Request, pdtDeadline as datetime-tz, output plRetry as logical):
         define variable oTransport as ISocketTransport no-undo.
         define variable oParser    as ResponseParser   no-undo.
         define variable mBuf       as memptr           no-undo.
@@ -138,6 +164,7 @@ class Gallop.Http.Client:
         define variable lRetryable as logical          no-undo.
 
         plRetry = false.
+        SecondsAllowed(pdtDeadline).            /* already out of time? */
         lKeep = KeepAlive and not WantsClose(poRequest).
         oTransport = Pool:Acquire(poRequest:Url:Host, poRequest:Url:Port, poRequest:Url:IsSecure, output lReused).
         lRetryable = lReused and IsIdempotent(poRequest:Method).
@@ -160,6 +187,7 @@ class Gallop.Http.Client:
             end.
 
             do while not oParser:IsComplete:
+                oTransport:SetReadTimeout(SecondsAllowed(pdtDeadline)).
                 iRead = oTransport:Read(mBuf, ReadBufferSize).
                 if iRead = 0 then
                 do:

@@ -202,6 +202,41 @@ class Gallop.Http.ClientIntegrationTest:
         oClient:Close().
     end method.
 
+    @Test(expected="Gallop.Http.Errors.TimeoutError").
+    method public void ServerThatNeverAnswersTriggersTheReadTimeout():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        oClient:ReadTimeout = 4.
+        oClient:Execute(RequestBuilder:Get(cBase + "/slow/8000"):Build()).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.TimeoutError").
+    method public void ServerThatStallsMidBodyTriggersTheReadTimeout():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        oClient:ReadTimeout = 4.
+        oClient:Execute(RequestBuilder:Get(cBase + "/stall/8000"):Build()).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.TimeoutError").
+    method public void TotalTimeoutStopsATrickleThatNeverGoesIdle():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        oClient:ReadTimeout = 30.
+        oClient:TotalTimeout = 3.
+        oClient:Execute(RequestBuilder:Get(cBase + "/trickle/100"):Build()).     /* 10 s of 1-byte writes */
+    end method.
+
+    @Test.
+    method public void GenerousTimeoutsDoNotGetInTheWay():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        oClient:ReadTimeout = 10.
+        oClient:TotalTimeout = 20.
+        Assert:Equals("slow", oClient:Execute(RequestBuilder:Get(cBase + "/slow/1000"):Build()):AsText()).
+        oClient:Close().
+    end method.
+
     @Test(expected="Gallop.Http.Errors.ConnectError").
     method public void ConnectionRefusedIsAConnectError():
         /* port 1 is essentially never listening */

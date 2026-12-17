@@ -4,6 +4,7 @@ Usage: python tests/server/server.py [port]   (default 8765, binds 127.0.0.1 onl
 """
 import json
 import sys
+import time
 from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -92,6 +93,31 @@ class Handler(BaseHTTPRequestHandler):
             unit = bytes(range(256))
             data = (unit * (n // 256 + 1))[:n]
             self._send(200, data, "application/octet-stream", send_body=send_body)
+        elif path.startswith("/slow/"):
+            # /slow/<ms>: wait before answering at all
+            time.sleep(int(path.rsplit("/", 1)[1]) / 1000.0)
+            self._send(200, b"slow", send_body=send_body)
+        elif path.startswith("/stall/"):
+            # /stall/<ms>: send the head and half the body, pause, then the rest
+            self.send_response(200)
+            self.send_header("Content-Length", "10")
+            self.end_headers()
+            self.wfile.write(b"12345")
+            self.wfile.flush()
+            time.sleep(int(path.rsplit("/", 1)[1]) / 1000.0)
+            self.wfile.write(b"67890")
+            self.close_connection = True
+        elif path.startswith("/trickle/"):
+            # /trickle/<n>: n one-byte chunks 100 ms apart (never idle long, but slow overall)
+            n = int(path.rsplit("/", 1)[1])
+            self.send_response(200)
+            self.send_header("Content-Length", str(n))
+            self.end_headers()
+            for _ in range(n):
+                self.wfile.write(b"x")
+                self.wfile.flush()
+                time.sleep(0.1)
+            self.close_connection = True
         elif path == "/client-port":
             # identifies the TCP connection: the same port twice means the connection was reused
             self._send(200, str(self.client_address[1]).encode(), send_body=send_body)
@@ -125,6 +151,13 @@ class Handler(BaseHTTPRequestHandler):
     do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_POST
 
 
+class QuietServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        pass  # clients aborting on purpose (timeout tests) are not interesting
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    QuietServer(("127.0.0.1", port), Handler).serve_forever()

@@ -9,6 +9,10 @@ interface Gallop.Http.Transport.ISocketTransport:
     /* Send every byte of poData (blocks until written). */
     method public void Write(poData as ByteBuffer).
 
+    /* Longest a Read may wait for data, in whole seconds; 0 = wait forever. A Read that waits
+       longer raises Gallop.Http.Errors.TimeoutError. */
+    method public void SetReadTimeout(piSeconds as integer).
+
     /* Read whatever is available (blocking) into pmBuffer, at most piMaxBytes.
        Returns the byte count; 0 means the peer closed the connection. */
     method public int64 Read(pmBuffer as memptr, piMaxBytes as int64).

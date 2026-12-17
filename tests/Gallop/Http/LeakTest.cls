@@ -212,6 +212,27 @@ class Gallop.Http.LeakTest:
         Assert:Equals(0, oClient:Pool:IdleCount).
     end method.
 
+    method private void TimeoutWorkout():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        oClient:ReadTimeout = 4.
+        do on error undo, leave:
+            oClient:Execute(RequestBuilder:Get(cBase + "/slow/6000"):Build()).
+            catch e as Progress.Lang.Error:
+                /* expected: TimeoutError */
+            end catch.
+        end.
+        Assert:Equals(0, CountSockets()).       /* the timed-out connection was closed, not pooled */
+    end method.
+
+    @Test.
+    method public void TimedOutRequestsReleaseTheirSocket():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        TimeoutWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
     @Test.
     method public void ExpiredIdleSocketsAreClosedAndNotAccumulated():
         define variable oClient as Client   no-undo.

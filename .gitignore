@@ -37,3 +37,9 @@ Desktop.ini
 
 # ABLUnit run output
 ablunit/
+
+# OpenEdge runtime temp files (from a session started without -T)
+lbi*
+rcd*
+srt*
+DBI*

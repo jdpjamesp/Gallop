@@ -2,6 +2,7 @@
    front chunk only, so tests can script exactly how the "network" splits the response.
    ASCII chunks only. Doubles as its own factory. */
 using Gallop.Http.ByteBuffer.
+using Gallop.Http.Errors.TimeoutError.
 using Gallop.Http.Transport.ISocketTransport.
 using Gallop.Http.Transport.ITransportFactory.
 
@@ -12,6 +13,7 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
     define private temp-table ttChunk no-undo
         field seq  as integer
         field data as character
+        field isTimeout as logical
         index idx is primary unique seq.
 
     define private variable iNextSeq as integer no-undo initial 1.
@@ -24,6 +26,10 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
     define public property CloseCount as integer    no-undo get. private set.
     define public property ReadCount  as integer    no-undo get. private set.
     define public property ConnectCount as integer  no-undo get. private set.
+    /* last value passed to SetReadTimeout (seconds, 0 = none) */
+    define public property ReadTimeoutSeconds as integer no-undo initial -1 get. private set.
+    /* simulated network latency: each Read first pauses this long (seconds) */
+    define public property ReadDelaySeconds as decimal no-undo get. set.
 
     constructor public FakeTransport():
         Sent = new ByteBuffer().
@@ -34,6 +40,18 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
         assign ttChunk.seq  = iNextSeq
                ttChunk.data = pcData
                iNextSeq     = iNextSeq + 1.
+    end method.
+
+    /* The next Read raises a TimeoutError, as a socket whose idle limit expired would. */
+    method public void EnqueueTimeout():
+        create ttChunk.
+        assign ttChunk.seq       = iNextSeq
+               ttChunk.isTimeout = true
+               iNextSeq          = iNextSeq + 1.
+    end method.
+
+    method public void SetReadTimeout(piSeconds as integer):
+        ReadTimeoutSeconds = piSeconds.
     end method.
 
     method public ISocketTransport Create():
@@ -52,8 +70,14 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
     method public int64 Read(pmBuffer as memptr, piMaxBytes as int64):
         define variable iTake as int64 no-undo.
         ReadCount = ReadCount + 1.
+        if ReadDelaySeconds > 0 then pause ReadDelaySeconds no-message.
         find first ttChunk no-error.
         if not available ttChunk then return 0. /* EOF */
+        if ttChunk.isTimeout then
+        do:
+            delete ttChunk.
+            undo, throw new TimeoutError("Read timed out (fake)").
+        end.
         iTake = minimum(piMaxBytes, length(ttChunk.data, "RAW")).
         put-string(pmBuffer, 1, iTake) = substring(ttChunk.data, 1, iTake).
         if iTake = length(ttChunk.data, "RAW") then
