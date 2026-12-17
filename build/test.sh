@@ -7,9 +7,9 @@ cd "$(dirname "$0")/.."
 # the kherring.ablunit-test-runner extension if present, else is searched for under $DLC.
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) WIN=1; DLC="${DLC:-C:/Progress/OpenEdge}"; SEP=";"; TMPD=ablunit; PY=python
-    wpath() { pwd -W; } ;;
+    wpath() { pwd -W; }; NETLIB=gui ;;
   *) WIN=0; DLC="${DLC:-/usr/dlc}"; SEP=":"; TMPD=/tmp; PY="$(command -v python3 || command -v python)"
-    wpath() { pwd; } ;;
+    wpath() { pwd; }; NETLIB=tty ;;
 esac
 CORE="${ABLUNIT_CORE:-}"
 [ -f "$CORE" ] || CORE=$(ls -d "${USERPROFILE:-$HOME}"/.vscode/extensions/kherring.ablunit-test-runner-*/resources/VSCodeTestRunner/ABLUnitCore.p 2>/dev/null | sort | tail -1)
@@ -64,7 +64,7 @@ cat > ablunit/ablunit.json <<JSON
 "tests":[${TESTS%,}]}
 JSON
 rm -f ablunit/results.xml
-export PROPATH="$(dirname "$CORE")${SEP}src${SEP}tests${SEP}$DLC/gui/netlib/OpenEdge.Net.pl"
+export PROPATH="$(dirname "$CORE")${SEP}src${SEP}tests${SEP}$DLC/$NETLIB/netlib/OpenEdge.Net.pl"
 MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -p "$CORE" -T "$TMPD" -certstorepath "$(wpath)/tests/tls/out/trust" -cpinternal utf-8 -cpstream utf-8 -param "CFG=ablunit/ablunit.json ALIASES= ATTR_ABLUNIT_EVENT_FILE=ablunit/updates.log" | grep -v '^ABLUNIT_STATUS={"action":"\(TEST_\|COMPLETE\)'
 [ -f ablunit/results.xml ] || { echo "No results.xml - see ablunit/updates.log"; exit 2; }
 $PY - <<'PY'
