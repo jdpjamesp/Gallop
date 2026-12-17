@@ -13,33 +13,41 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # keep test output quiet
         pass
 
+    def _wants_close(self):
+        return "close" in (self.headers.get("Connection") or "").lower()
+
     def _send(self, status, body=b"", ctype="text/plain; charset=utf-8", extra=None,
-              length=True, send_body=True):
+              length=True, send_body=True, keep=True):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         if length:
             self.send_header("Content-Length", str(len(body)))
         for k, v in (extra or {}).items():
             self.send_header(k, v)
-        self.send_header("Connection", "close")
+        # persistent unless the client asked to close, the body is close-delimited, or keep=False
+        keep = keep and length and not self._wants_close()
+        if not keep:
+            self.send_header("Connection", "close")
         self.end_headers()
         if send_body and status not in (204, 304):
             self.wfile.write(body)
-        self.close_connection = True
+        self.close_connection = not keep
 
     def _send_chunked(self, data, send_body=True, size=1000):
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Transfer-Encoding", "chunked")
         self.send_header("Trailer", "X-Checksum")
-        self.send_header("Connection", "close")
+        keep = not self._wants_close()
+        if not keep:
+            self.send_header("Connection", "close")
         self.end_headers()
         if send_body:
             for i in range(0, len(data), size):
                 part = data[i:i + size]
                 self.wfile.write(b"%x;ext=1\r\n" % len(part) + part + b"\r\n")
             self.wfile.write(b"0\r\nX-Checksum: %d\r\n\r\n" % sum(data))
-        self.close_connection = True
+        self.close_connection = not keep
 
     def _body(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -68,6 +76,15 @@ class Handler(BaseHTTPRequestHandler):
             unit = bytes(range(256))
             data = (unit * (n // 256 + 1))[:n]
             self._send(200, data, "application/octet-stream", send_body=send_body)
+        elif path == "/client-port":
+            # identifies the TCP connection: the same port twice means the connection was reused
+            self._send(200, str(self.client_address[1]).encode(), send_body=send_body)
+        elif path == "/close-after":
+            self._send(200, str(self.client_address[1]).encode(), send_body=send_body, keep=False)
+        elif path == "/drop-after":
+            # promises keep-alive, then drops the connection: the next request on it meets EOF
+            self._send(200, str(self.client_address[1]).encode(), send_body=send_body)
+            self.close_connection = True
         elif path == "/close-delimited":
             self._send(200, b"until the socket closes", length=False, send_body=send_body)
         elif path.startswith("/chunked/"):

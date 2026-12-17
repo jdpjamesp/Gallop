@@ -87,4 +87,11 @@ class Gallop.Http.Wire.RequestWriterTest:
         Wire(RequestBuilder:Get("http://example.com/"):Header("Bad:Name", "v"):Build()).
     end method.
 
+    @Test.
+    method public void KeepAliveWriteOmitsTheConnectionHeader():
+        define variable cWire as character no-undo.
+        cWire = RequestWriter:Write(RequestBuilder:Get("http://example.com/"):Build(), true):AsCharacter().
+        Assert:IsFalse(index(cWire, "Connection:") > 0).
+    end method.
+
 end class.

@@ -320,4 +320,77 @@ class Gallop.Http.Wire.ResponseParserTest:
         FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: gzip, chunked" + cCrLf + cCrLf).
     end method.
 
+    @Test.
+    method public void Http11IsKeepAliveByDefault():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "x").
+        Assert:IsTrue(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void ConnectionCloseIsNotReusable():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Connection: Keep-Alive, Close" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "x").
+        Assert:IsFalse(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void Http10NeedsExplicitKeepAlive():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.0 200 OK" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "x").
+        Assert:IsFalse(oP:IsReusable).
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.0 200 OK" + cCrLf + "Connection: keep-alive" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "x").
+        Assert:IsTrue(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void ReadUntilCloseIsNotReusable():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + cCrLf + "abc").
+        oP:Finish().
+        Assert:IsFalse(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void BytesBeyondTheResponseMakeItNotReusable():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "xEXTRA").
+        Assert:Equals(5, integer(oP:ExtraBytes)).
+        Assert:IsFalse(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void ChunkedResponseWithTrailingGarbageIsNotReusable():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "1" + cCrLf + "a" + cCrLf + "0" + cCrLf + cCrLf + "JUNK").
+        Assert:Equals(4, integer(oP:ExtraBytes)).
+        Assert:IsFalse(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void CleanChunkedAndNoBodyResponsesAreReusable():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "1" + cCrLf + "a" + cCrLf + "0" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsReusable).
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 204 No Content" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsReusable).
+    end method.
+
+    @Test.
+    method public void IncompleteResponseIsNotReusable():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 9" + cCrLf + cCrLf + "x").
+        Assert:IsFalse(oP:IsReusable).
+    end method.
+
 end class.

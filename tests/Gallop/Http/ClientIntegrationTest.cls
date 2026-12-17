@@ -107,6 +107,53 @@ class Gallop.Http.ClientIntegrationTest:
         Assert:Equals("12742320", oResp:Headers:Get("X-Checksum")).
     end method.
 
+    @Test.
+    method public void KeepAliveReusesOneTcpConnection():
+        define variable oClient as Client no-undo.
+        define variable cFirst  as character no-undo.
+        oClient = new Client().
+        cFirst = oClient:Execute(RequestBuilder:Get(cBase + "/client-port"):Build()):AsText().
+        /* mixed framings and verbs over the same connection */
+        Assert:Equals(200000, integer(oClient:Execute(RequestBuilder:Get(cBase + "/bytes/200000"):Build()):Body:Size)).
+        Assert:Equals(70000, integer(oClient:Execute(RequestBuilder:Get(cBase + "/chunked/70000"):Build()):Body:Size)).
+        Assert:Equals(204, oClient:Execute(RequestBuilder:Get(cBase + "/status/204"):Build()):StatusCode).
+        Assert:Equals("5", oClient:Execute(RequestBuilder:Head(cBase + "/hello"):Build()):Headers:Get("Content-Length")).
+        Assert:Equals("x", CAST(oClient:Execute(RequestBuilder:Post(cBase + "/echo"):Body("x", "text/plain"):Build()):AsJson(), JsonObject):GetCharacter("body")).
+        Assert:Equals(cFirst, oClient:Execute(RequestBuilder:Get(cBase + "/client-port"):Build()):AsText()).
+        oClient:Close().
+    end method.
+
+    @Test.
+    method public void WithoutKeepAliveEveryRequestUsesANewConnection():
+        define variable oClient as Client no-undo.
+        define variable cFirst  as character no-undo.
+        oClient = new Client().
+        oClient:KeepAlive = false.
+        cFirst = oClient:Execute(RequestBuilder:Get(cBase + "/client-port"):Build()):AsText().
+        Assert:IsTrue(cFirst <> oClient:Execute(RequestBuilder:Get(cBase + "/client-port"):Build()):AsText()).
+    end method.
+
+    @Test.
+    method public void ServerSideConnectionCloseIsHonoured():
+        define variable oClient as Client no-undo.
+        define variable cFirst  as character no-undo.
+        oClient = new Client().
+        cFirst = oClient:Execute(RequestBuilder:Get(cBase + "/close-after"):Build()):AsText().
+        Assert:IsTrue(cFirst <> oClient:Execute(RequestBuilder:Get(cBase + "/client-port"):Build()):AsText()).
+        oClient:Close().
+    end method.
+
+    @Test.
+    method public void DroppedIdleConnectionIsRetriedTransparently():
+        define variable oClient as Client no-undo.
+        define variable cFirst  as character no-undo.
+        oClient = new Client().
+        cFirst = oClient:Execute(RequestBuilder:Get(cBase + "/drop-after"):Build()):AsText().
+        /* the pooled connection is dead; GET must succeed on a new one */
+        Assert:IsTrue(cFirst <> oClient:Execute(RequestBuilder:Get(cBase + "/client-port"):Build()):AsText()).
+        oClient:Close().
+    end method.
+
     @Test(expected="Gallop.Http.Errors.ConnectError").
     method public void ConnectionRefusedIsAConnectError():
         /* port 1 is essentially never listening */

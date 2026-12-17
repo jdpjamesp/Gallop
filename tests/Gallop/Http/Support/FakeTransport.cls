@@ -23,6 +23,7 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
     define public property IsOpen     as logical    no-undo get. private set.
     define public property CloseCount as integer    no-undo get. private set.
     define public property ReadCount  as integer    no-undo get. private set.
+    define public property ConnectCount as integer  no-undo get. private set.
 
     constructor public FakeTransport():
         Sent = new ByteBuffer().
@@ -40,7 +41,8 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
     end method.
 
     method public void Connect(pcHost as character, piPort as integer, plSecure as logical):
-        assign Host = pcHost  Port = piPort  Secure = plSecure  IsOpen = true.
+        assign Host = pcHost  Port = piPort  Secure = plSecure  IsOpen = true
+               ConnectCount = ConnectCount + 1.
     end method.
 
     method public void Write(poData as ByteBuffer):

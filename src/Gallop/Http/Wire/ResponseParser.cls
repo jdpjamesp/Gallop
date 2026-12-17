@@ -24,6 +24,7 @@ class Gallop.Http.Wire.ResponseParser:
     define private variable iExpected     as int64      no-undo.
     define private variable cLine         as character  no-undo. /* current chunk/trailer line */
     define private variable iChunkLeft    as int64      no-undo. /* bytes left in the current chunk */
+    define private variable lKeepAlive    as logical    no-undo. /* peer allows connection reuse */
 
     define public property StatusCode   as integer          no-undo get. private set.
     define public property ReasonPhrase as character        no-undo get. private set.
@@ -34,6 +35,15 @@ class Gallop.Http.Wire.ResponseParser:
     define public property IsHeadersComplete as logical no-undo
         get():
             return iState > {&st-head}.
+        end get.
+
+    /* Bytes that arrived after the end of the response (should be none on a healthy connection). */
+    define public property ExtraBytes as int64 no-undo get. private set.
+
+    /* True when the response is complete, framed exactly, and the peer allows reuse of the connection. */
+    define public property IsReusable as logical no-undo
+        get():
+            return iState = {&st-done} and lKeepAlive and ExtraBytes = 0.
         end get.
 
     define public property IsComplete as logical no-undo
@@ -59,7 +69,11 @@ class Gallop.Http.Wire.ResponseParser:
         define variable iB   as integer no-undo.
         define variable iPos as int64   no-undo initial 1. /* start of bytes not yet in oHead */
 
-        if iState = {&st-done} then return.
+        if iState = {&st-done} then
+        do:
+            ExtraBytes = ExtraBytes + piLength.
+            return.
+        end.
 
         if iState = {&st-head} then
         do j = 1 to piLength:
@@ -89,7 +103,12 @@ class Gallop.Http.Wire.ResponseParser:
         end.
 
         if iPos <= piLength then
-            FeedBody(pmData, iPos, piLength - iPos + 1).
+        do:
+            if iState = {&st-done} then
+                ExtraBytes = ExtraBytes + piLength - iPos + 1.
+            else
+                FeedBody(pmData, iPos, piLength - iPos + 1).
+        end.
     end method.
 
     /* The peer closed the connection. */
@@ -113,6 +132,7 @@ class Gallop.Http.Wire.ResponseParser:
         do:
             iTake = minimum(piLength, iExpected - Body:Size).
             Body:Append(pmData, piOffset, iTake).
+            ExtraBytes = ExtraBytes + piLength - iTake.
             if Body:Size >= iExpected then iState = {&st-done}.
         end.
         else if iState = {&st-close} then
@@ -154,6 +174,8 @@ class Gallop.Http.Wire.ResponseParser:
                 end.
             end.
         end.
+        if iPos <= iEnd then
+            ExtraBytes = ExtraBytes + iEnd - iPos + 1.
     end method.
 
     /* cLine holds one complete line (LF seen). */
@@ -243,6 +265,8 @@ class Gallop.Http.Wire.ResponseParser:
         /* interim responses (except 101) carry no final answer: wait for the next head */
         if StatusCode >= 100 and StatusCode < 200 and StatusCode <> 101 then return.
 
+        lKeepAlive = KeepAliveAllowed().
+
         if lHeadRequest or StatusCode < 200 or StatusCode = 204 or StatusCode = 304 then
         do:
             iState = {&st-done}.
@@ -279,7 +303,19 @@ class Gallop.Http.Wire.ResponseParser:
             end.
         end.
         else
-            iState = {&st-close}.
+            assign iState     = {&st-close}
+                   lKeepAlive = false.   /* the end of the body is the end of the connection */
+    end method.
+
+    /* HTTP/1.1 is persistent unless "Connection: close"; HTTP/1.0 only with "Connection: keep-alive". */
+    method private logical KeepAliveAllowed():
+        define variable cConn as character no-undo.
+        if StatusCode = 101 then return false.
+        cConn = Headers:Get("Connection").
+        cConn = (if cConn = ? then "" else replace(lc(cConn), " ", "")).
+        if HttpVersion = "HTTP/1.0" then
+            return lookup("keep-alive", cConn) > 0.
+        return lookup("close", cConn) = 0.
     end method.
 
     method private void ParseStatusLine(pcLine as character):

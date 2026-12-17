@@ -2,6 +2,7 @@
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.HeaderCollection.
 using Gallop.Http.Request.
+using Gallop.Http.Wire.RequestWriter.
 using Gallop.Version.
 using Gallop.Http.Errors.InvalidRequestError.
 
@@ -9,7 +10,13 @@ block-level on error undo, throw.
 
 class Gallop.Http.Wire.RequestWriter:
 
+    /* Closes the connection after the response (no keep-alive). */
     method public static ByteBuffer Write(poRequest as Request):
+        return RequestWriter:Write(poRequest, false).
+    end method.
+
+    /* plKeepAlive: leave the connection open (HTTP/1.1 default, so no Connection header is sent). */
+    method public static ByteBuffer Write(poRequest as Request, plKeepAlive as logical):
         define variable oHeaders as HeaderCollection no-undo.
         define variable cHead    as character        no-undo.
         define variable cCrLf    as character        no-undo.
@@ -34,7 +41,8 @@ class Gallop.Http.Wire.RequestWriter:
         if not oHeaders:Has("User-Agent")      then cHead = cHead + "User-Agent: Gallop/" + Version:Current + cCrLf.
         if not oHeaders:Has("Accept")          then cHead = cHead + "Accept: */*" + cCrLf.
         if not oHeaders:Has("Accept-Encoding") then cHead = cHead + "Accept-Encoding: identity" + cCrLf.
-        if not oHeaders:Has("Connection")      then cHead = cHead + "Connection: close" + cCrLf.
+        if not oHeaders:Has("Connection") and not plKeepAlive then
+            cHead = cHead + "Connection: close" + cCrLf.
 
         if lBody then
             cHead = cHead + "Content-Length: " + string(poRequest:Body:Size) + cCrLf.

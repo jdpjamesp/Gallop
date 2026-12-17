@@ -184,6 +184,50 @@ class Gallop.Http.LeakTest:
 
     /* ---- client over the real socket ---- */
 
+    method private integer CountSockets():
+        define variable hSock as handle  no-undo.
+        define variable iCount    as integer no-undo.
+        hSock = session:first-socket.
+        do while valid-handle(hSock):
+            iCount = iCount + 1.
+            hSock = hSock:next-sibling.
+        end.
+        return iCount.
+    end method.
+
+    @Test.
+    method public void PooledSocketsStayBoundedAndCloseReleasesThem():
+        define variable oClient as Client   no-undo.
+        define variable oResp   as Response no-undo.
+        define variable i       as integer  no-undo.
+        oClient = new Client().
+        oClient:Pool:MaxIdlePerHost = 1.
+        do i = 1 to 20:
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()).
+            Assert:IsTrue(CountSockets() <= 1).
+        end.
+        Assert:Equals(1, CountSockets()).         /* one idle keep-alive connection */
+        oClient:Close().
+        Assert:Equals(0, CountSockets()).
+        Assert:Equals(0, oClient:Pool:IdleCount).
+    end method.
+
+    @Test.
+    method public void ExpiredIdleSocketsAreClosedAndNotAccumulated():
+        define variable oClient as Client   no-undo.
+        define variable oResp   as Response no-undo.
+        define variable i       as integer  no-undo.
+        oClient = new Client().
+        oClient:Pool:IdleTimeoutMs = 0.     /* nothing is ever reused */
+        do i = 1 to 10:
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()).
+        end.
+        Assert:IsTrue(CountSockets() <= 1).
+        oClient:Close().
+        Assert:Equals(0, CountSockets()).
+    end method.
+
+
     method private void RealWorkout():
         define variable oClient as Client   no-undo.
         define variable oResp   as Response no-undo.
@@ -196,6 +240,9 @@ class Gallop.Http.LeakTest:
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/chunked/150000"):Build()).
             Assert:Equals(150000, integer(oResp:Body:Size)).
             oResp = oClient:Execute(RequestBuilder:Post(cBase + "/echo"):Body("x", "text/plain"):Build()).
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/drop-after"):Build()).   /* pooled conn dies */
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/client-port"):Build()).  /* retried fresh */
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/close-after"):Build()).  /* not pooled */
             do on error undo, leave:
                 oClient:Execute(RequestBuilder:Get("http://127.0.0.1:1/"):Build()).   /* refused */
                 catch e as Progress.Lang.Error:
