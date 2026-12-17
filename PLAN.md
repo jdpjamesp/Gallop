@@ -50,3 +50,22 @@ Decisions: name **Gallop** (package root `Gallop.*`, repo `Gallop`); v1 = full-f
 
 ## Open items to confirm during execution
 License choice; repo private vs public; minimum OpenEdge version supported (assume 12.2+; note TLS1.3 needs 12.x).
+
+## Addendum: TDD, Linux/Docker, releases
+
+### TDD
+- Strict red → green → refactor: no production class is written without a failing ABLUnit test first. Every phase above starts with its tests.
+- Design for testability: the socket sits behind an `ISocketTransport` interface so the parser, writer, redirect/cookie/auth logic and pool are unit-tested with an in-memory fake transport (no network, split-read and partial-chunk cases are trivial to script).
+- Test layers: **unit** (fake transport, fast, run on every change) → **integration** (local test server over plain HTTP) → **TLS matrix** (`openssl s_server` per protocol version) → **benchmarks** (not pass/fail, tracked).
+- Layout: `src/Gallop/...` (library only) and `tests/Gallop/...` (mirrors src, `*Test.cls`), `tests/server/` and `bench/` kept outside `src` so they never ship.
+- A single entry script `build/test.ps1` (and `build/test.sh` later) runs the ABLUnit suite headless and exits non-zero on failure; coverage tracked via ABLUnit/profiler output where feasible, with a goal of testing every branch of the wire parser.
+
+### Linux via Docker (later, designed in now)
+- Keep the code path-agnostic from day one: use `/` in paths, `os-getenv`, no Windows-only calls, no CRLF assumptions in source (`.gitattributes` with `* text=auto`, `*.cls eol=lf`).
+- Test server and TLS fixtures run in containers (`docker-compose` under `tests/docker/`); the OpenEdge test runner image is added later. Until then Windows is the reference platform.
+
+### Release build (.pl containing the library only)
+- `build/build-release.ps1`: compiles `src/` only (never `tests/`, `bench/`), then `prolib` into `Gallop-<version>.pl` (r-code) plus a source `.pl`/zip for reference. Tests are excluded by construction because only `src/` is passed in.
+- Caveat: r-code is tied to the OpenEdge release, and GitHub-hosted runners have no OpenEdge. So: the build script runs locally (or on a self-hosted runner / Docker image with OE licence) and produces one `.pl` per supported OE version (e.g. 12.2, 12.8).
+- GitHub side: a workflow triggered by a `v*` tag that (a) lints the repo, checks version matches the tag and checks no tests/mcp files are in the artefact list, and (b) attaches the prebuilt `.pl` files to a GitHub Release. If a self-hosted runner is not available, the workflow just publishes the `.pl` files uploaded by `gh release create vX.Y.Z build/out/*.pl`, which the release script wraps.
+- Versioning: SemVer, version held in one place (`src/Gallop/Version.cls`), changelog in `CHANGELOG.md`.
