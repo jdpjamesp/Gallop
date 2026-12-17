@@ -1,0 +1,36 @@
+# MCP config (contains access tokens) and its backups
+mcp.json
+mcp.json.*
+*mcp.json.bak
+.mcp.json
+.mcp.json.*
+.vscode/mcp.json
+.vscode/mcp.json.*
+
+# OpenEdge / ABL build output
+*.r
+*.rcode
+*.pl
+*.apl
+*.lg
+*.lk
+*.bi
+*.ai
+*.log
+.builder/
+rcode/
+dbg/
+*.xref
+*.listing
+*.preprocess
+*.debuglist
+*.tmp
+*.bak
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+.DS_Store
+Desktop.ini
