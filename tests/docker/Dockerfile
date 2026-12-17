@@ -9,5 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && sed -i 's/# en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen && locale-gen
 ENV LANG=en_US.UTF-8 DLC=/usr/dlc PATH=/usr/dlc/bin:$PATH TERM=xterm
 WORKDIR /work
-# the repo is mounted read-only at /repo; tests run from a writable copy so ablunit/ and tests/tls/out stay in the container
-CMD ["bash", "-c", "rm -rf /work/* && tar -C /repo --exclude=.git --exclude=.builder --exclude=ablunit --exclude=dist --exclude=tests/tls/out -cf - . | tar -C /work -xf - && cd /work && build/test.sh \"$@\"", "--"]
+# the repo is mounted read-only at /repo; entry.sh runs the tests from a writable copy so ablunit/ and tests/tls/out stay in the container
+COPY entry.sh /entry.sh
+RUN chmod +x /entry.sh
+ENTRYPOINT ["/entry.sh"]
