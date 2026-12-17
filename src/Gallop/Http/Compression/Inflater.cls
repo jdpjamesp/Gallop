@@ -161,22 +161,22 @@ class Gallop.Http.Compression.Inflater:
         FreeWork().
         iInLen = poIn:Size.
         set-size(mIn) = iInLen + 16.                   /* zero padding: bit reads may run a little past the end */
-        ByteBuffer:Track(iInLen + 16).
+        Gallop.Http.ByteBuffer:Track(iInLen + 16).
         set-byte-order(mIn) = little-endian.
         poIn:CopyTo(mIn, 1).
         set-size(mOut) = {&out-size}.
-        ByteBuffer:Track({&out-size}).
+        Gallop.Http.ByteBuffer:Track({&out-size}).
     end method.
 
     method private void FreeWork():
         if get-size(mIn) > 0 then
         do:
-            ByteBuffer:Track(- get-size(mIn)).
+            Gallop.Http.ByteBuffer:Track(- get-size(mIn)).
             set-size(mIn) = 0.
         end.
         if get-size(mOut) > 0 then
         do:
-            ByteBuffer:Track(- get-size(mOut)).
+            Gallop.Http.ByteBuffer:Track(- get-size(mOut)).
             set-size(mOut) = 0.
         end.
     end method.
@@ -254,10 +254,10 @@ class Gallop.Http.Compression.Inflater:
             if get-bits(iFlags, 2, 1) = 1 then iP = iP + 2.                   /* FHCRC */
             if iP > iInLen then undo, throw new DecompressionError("gzip header is truncated").
 
-            assign lCrc = lVerify  lAdler = false  iCrc = Crc32:Initial  iMember = 0.
+            assign lCrc = lVerify  lAdler = false  iCrc = Gallop.Http.Compression.Crc32:Initial  iMember = 0.
             iP = InflateStream(iP).
             if iP + 7 > iInLen then undo, throw new DecompressionError("gzip data is truncated (no trailer)").
-            if lVerify and Crc32:Finish(iCrc) <> get-unsigned-long(mIn, iP) then
+            if lVerify and Gallop.Http.Compression.Crc32:Finish(iCrc) <> get-unsigned-long(mIn, iP) then
                 undo, throw new DecompressionError("gzip checksum (CRC-32) mismatch: the data is corrupt").
             if (iMember modulo 4294967296) <> get-unsigned-long(mIn, iP + 4) then
                 undo, throw new DecompressionError("gzip length (ISIZE) mismatch: the data is corrupt or truncated").
@@ -637,7 +637,7 @@ class Gallop.Http.Compression.Inflater:
         do:
             if oOut:Size + iCount > MaxOutput then
                 undo, throw new DecodedSizeLimitError(substitute("Decoded body would exceed the limit of &1 bytes", MaxOutput)).
-            if lCrc then Crc32:Update(mOut, iFlushNext, iOut - 1, input-output iCrc).
+            if lCrc then Gallop.Http.Compression.Crc32:Update(mOut, iFlushNext, iOut - 1, input-output iCrc).
             if lAdler then AdlerUpdate(iFlushNext, iOut - 1).
             oOut:Append(mOut, iFlushNext, iCount).
             iMember = iMember + iCount.

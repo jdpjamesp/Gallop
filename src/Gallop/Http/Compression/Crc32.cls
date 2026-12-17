@@ -30,12 +30,12 @@ class Gallop.Http.Compression.Crc32:
         if get-size(mXor) > 0 then
         do:
             set-size(mXor) = 0.
-            ByteBuffer:Track(- {&xor-bytes}).
+            Gallop.Http.ByteBuffer:Track(- {&xor-bytes}).
         end.
         if get-size(mTbl) > 0 then
         do:
             set-size(mTbl) = 0.
-            ByteBuffer:Track(- {&tbl-bytes}).
+            Gallop.Http.ByteBuffer:Track(- {&tbl-bytes}).
         end.
     end method.
 
@@ -76,9 +76,9 @@ class Gallop.Http.Compression.Crc32:
 
         do on error undo, throw:
             set-size(mXor) = {&xor-bytes}.
-            ByteBuffer:Track({&xor-bytes}).
+            Gallop.Http.ByteBuffer:Track({&xor-bytes}).
             set-size(mTbl) = {&tbl-bytes}.
-            ByteBuffer:Track({&tbl-bytes}).
+            Gallop.Http.ByteBuffer:Track({&tbl-bytes}).
 
             do a = 0 to 255:
                 do b = 0 to 255:

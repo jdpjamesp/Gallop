@@ -2,7 +2,7 @@
 
 A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 
-**Status:** v0.1.0, first release. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
+**Status:** v0.1.1. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 Put `Gallop-<version>.pl` on the PROPATH (or `src/` when working from a checkout), then:
@@ -107,7 +107,7 @@ Content-Length speed. Compressed responses inflate at roughly 10 MB/s of output;
 A release is `Gallop-<version>.pl` plus a zip containing the library source, docs and examples. **The `.pl` holds r-code compiled
 with OpenEdge 12.8.12 and works only on that exact release.** On any other release (including other 12.8.x updates) compile `src/`
 yourself: compile every `.cls` under `src/` with `src/` on the PROPATH. `RCODE-BUILT-WITH.txt` in the zip states the compiler
-release. Build the release with `powershell build/build-release.ps1` (output in `dist/`); the version comes from `src/Gallop/Version.cls`.
+release. `build/check-schema-clash.sh` checks that the library still compiles when a database whose fields share Gallop's class names is connected. Build the release with `powershell build/build-release.ps1` (output in `dist/`); the version comes from `src/Gallop/Version.cls`.
 
 ## Requirements
 **OpenEdge 12.8 or later.** That is the only release it is developed and tested on; older releases (including 12.2) are not tested and not supported. Developed on Windows; Linux testing via Docker is planned.

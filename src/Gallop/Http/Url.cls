@@ -73,9 +73,9 @@ class Gallop.Http.Url:
             iFirst = minimum(
                          (if index(cRef, "/") = 0 then 9999 else index(cRef, "/")),
                          (if index(cRef, "?") = 0 then 9999 else index(cRef, "?"))).
-            if iColon < iFirst then return Url:Parse(cRef).
+            if iColon < iFirst then return Gallop.Http.Url:Parse(cRef).
         end.
-        if cRef begins "//" then return Url:Parse(Scheme + ":" + cRef).
+        if cRef begins "//" then return Gallop.Http.Url:Parse(Scheme + ":" + cRef).
 
         iQ = index(PathAndQuery, "?").
         cBasePath = (if iQ > 0 then substring(PathAndQuery, 1, iQ - 1) else PathAndQuery).

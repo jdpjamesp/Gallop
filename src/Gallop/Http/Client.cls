@@ -577,12 +577,12 @@ class Gallop.Http.Client:
         define variable iGot   as int64      no-undo.
         if not valid-object(poRequest:BodySource) then
         do:
-            oHead = RequestWriter:Write(poRequest, plKeep).
+            oHead = Gallop.Http.Wire.RequestWriter:Write(poRequest, plKeep).
             iSentBytes = iSentBytes + oHead:Size.
             poTransport:Write(oHead).
             return.
         end.
-        oHead = RequestWriter:WriteHead(poRequest, plKeep).
+        oHead = Gallop.Http.Wire.RequestWriter:WriteHead(poRequest, plKeep).
         iSentBytes = iSentBytes + oHead:Size.
         poTransport:Write(oHead).
         poRequest:BodySource:Reset().

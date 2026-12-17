@@ -5,6 +5,12 @@ All notable changes to Gallop are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+- Fixed: compiling Gallop from source failed with "X is ambiguous with table1.x and table2.x" (72) when the session had a database
+  connected whose schema has a field named like a Gallop class (`url`, `version`, ...), because a bare `Class:Member` is resolved to a
+  database field first. All static calls are now fully qualified, and `build/check-schema-clash.sh` compiles `src/` against a
+  generated schema with such fields. (r-code in the 0.1.0 `.pl` is not affected; only compiling from source was.)
+
 ## [0.1.0] - 2026-12-17
 - First release. The `.pl` is r-code built with OpenEdge 12.8.12 only; other releases must compile `src/` themselves (see README, `RCODE-BUILT-WITH.txt`). `Gallop.Version`, `build/build-release.ps1` (r-code `.pl` + zip), `examples/`, README quick start.
 - Linux support, tested on OpenEdge 12.8.12 for Linux (Docker harness in `tests/docker/`). Fixed: refused connects raised a STOP, and relative upload paths were searched on the PROPATH only.

@@ -12,14 +12,14 @@ class Gallop.Http.Wire.RequestWriter:
 
     /* Closes the connection after the response (no keep-alive). */
     method public static ByteBuffer Write(poRequest as Request):
-        return RequestWriter:Write(poRequest, false).
+        return Gallop.Http.Wire.RequestWriter:Write(poRequest, false).
     end method.
 
     /* plKeepAlive: leave the connection open (HTTP/1.1 default, so no Connection header is sent). */
     method public static ByteBuffer Write(poRequest as Request, plKeepAlive as logical):
         define variable oHead as ByteBuffer no-undo.
         define variable oOut  as ByteBuffer no-undo.
-        oHead = RequestWriter:WriteHead(poRequest, plKeepAlive).
+        oHead = Gallop.Http.Wire.RequestWriter:WriteHead(poRequest, plKeepAlive).
         if not valid-object(poRequest:Body) or poRequest:Body:Size = 0 then return oHead.
         oOut = new ByteBuffer(oHead:Size + poRequest:Body:Size).
         oOut:AppendBuffer(oHead).
@@ -53,7 +53,7 @@ class Gallop.Http.Wire.RequestWriter:
             cHead = cHead + CheckedName(oHeaders:NameAt(i)) + ": " + CheckedValue(oHeaders:ValueAt(i)) + cCrLf.
         end.
 
-        if not oHeaders:Has("User-Agent")      then cHead = cHead + "User-Agent: Gallop/" + Version:Current + cCrLf.
+        if not oHeaders:Has("User-Agent")      then cHead = cHead + "User-Agent: Gallop/" + Gallop.Version:Current + cCrLf.
         if not oHeaders:Has("Accept")          then cHead = cHead + "Accept: */*" + cCrLf.
         if not oHeaders:Has("Accept-Encoding") then cHead = cHead + "Accept-Encoding: identity" + cCrLf.
         if not oHeaders:Has("Connection") and not plKeepAlive then

@@ -20,6 +20,10 @@ refreshed roots. Notes:
   default store (hence the script copies the defaults in).
 - Files are named `<subject_hash>.<n>`; the script does that for you.
 
+The default store misses some public roots, so a perfectly valid site can fail with error 9318 (for example a chain ending in
+"Starfield Services Root CA - G2", hash `09789157`, was not in `$DLC/certs` in one real-world test). Building a store with a public
+CA bundle, as above, fixes that.
+
 When a certificate is not trusted, `UntrustedCertificateError` tells you exactly which file OpenEdge looked for
 (`IssuerFile`), in which store (`StorePath`), and how to fix it.
 

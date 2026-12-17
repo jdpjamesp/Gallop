@@ -17,7 +17,7 @@ class Gallop.Http.RequestBuilder:
     define private variable oRequest as Request no-undo.
 
     constructor private RequestBuilder(pcMethod as character, pcUrl as character):
-        oRequest = new Request(pcMethod, Url:Parse(pcUrl)).
+        oRequest = new Request(pcMethod, Gallop.Http.Url:Parse(pcUrl)).
     end constructor.
 
     method public static RequestBuilder Get(pcUrl as character):
@@ -134,7 +134,7 @@ class Gallop.Http.RequestBuilder:
 
     /* Appends an encoded name=value to the query string. */
     method public RequestBuilder Query(pcName as character, pcValue as character):
-        oRequest:Url = oRequest:Url:WithQueryPair(UrlEncoder:Encode(pcName) + "=" + UrlEncoder:Encode(pcValue)).
+        oRequest:Url = oRequest:Url:WithQueryPair(Gallop.Http.Body.UrlEncoder:Encode(pcName) + "=" + Gallop.Http.Body.UrlEncoder:Encode(pcValue)).
         return this-object.
     end method.
 

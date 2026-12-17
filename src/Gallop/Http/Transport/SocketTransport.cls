@@ -60,7 +60,7 @@ class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
             end.
             Close().
             if plSecure and index(cMsg, "(9318)") > 0 then
-                undo, throw TlsErrorFactory:From(pcHost, piPort, cMsg).
+                undo, throw Gallop.Http.Tls.TlsErrorFactory:From(pcHost, piPort, cMsg).
             /* OpenEdge gives the same error (9407) for refused, unreachable and timed-out connects, and
                waits out the whole ConnectTimeout in each case, so they cannot be told apart. */
             undo, throw new ConnectError(substitute("Could not connect to &1:&2 (refused, unreachable, or no answer within &3 ms)",
