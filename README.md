@@ -2,7 +2,7 @@
 
 A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 
-**Status:** planning / pre-alpha. Nothing usable yet. See [PLAN.md](PLAN.md).
+**Status:** pre-alpha. Plain-HTTP requests work (all verbs, text/JSON bodies, `Content-Length` and read-until-close responses). Chunked, keep-alive, redirects, TLS and the rest are still to come. See [PLAN.md](PLAN.md).
 
 ## Goals
 - 100% ABL: no .NET, no Java, nothing extra to deploy.
@@ -26,5 +26,8 @@ Releases ship **source** in a single `Gallop-<version>.pl` (plus a zip). Because
 ## Requirements
 OpenEdge 12.x. Developed on Windows; Linux testing via Docker is planned.
 
+## Use at your own risk
+Gallop is provided free of charge and **"as is", without warranty of any kind**. You use it entirely at your own risk. The author does not provide support, bug-fix commitments, security guarantees or updates, and is not liable for any loss or damage arising from its use. Issues and pull requests may be read, but there is no promise of a response. Test it thoroughly in your own environment before relying on it.
+
 ## Licence
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The licence's warranty and liability disclaimer applies.
