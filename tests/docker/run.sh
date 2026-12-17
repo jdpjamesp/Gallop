@@ -2,7 +2,8 @@
 # Runs the Gallop test suite on Linux in Docker.
 #   OE_LINUX=/path/to/dlc  tests/docker/run.sh [PROPATH-relative test.cls ...]
 # OE_LINUX is a Linux OpenEdge 12.8 install directory or Docker volume name (the one holding bin/_progres and a valid licence/progress.cfg).
-# Optional: ABLUNIT_CORE_HOST=/path/to/ABLUnitCore.p if your install does not ship one under $DLC.
+# ABLUNIT_CORE_HOST=/path/to/ABLUnitCore.p: its whole folder (incl. VSCode/) is mounted, e.g. the VSCodeTestRunner folder of
+# the kherring.ablunit-test-runner extension (OpenEdge itself does not ship one).
 set -eu
 cd "$(dirname "$0")/../.."
 : "${OE_LINUX:?set OE_LINUX to a Linux OpenEdge install directory}"
@@ -12,5 +13,5 @@ if [ -d "$OE_LINUX" ]; then
 fi
 docker build -q -t gallop-linux-tests tests/docker >/dev/null
 extra=()
-if [ -n "${ABLUNIT_CORE_HOST:-}" ]; then extra=(-v "$ABLUNIT_CORE_HOST:/opt/ABLUnitCore.p:ro" -e ABLUNIT_CORE=/opt/ABLUnitCore.p); fi
+if [ -n "${ABLUNIT_CORE_HOST:-}" ]; then extra=(-v "$(dirname "$ABLUNIT_CORE_HOST"):/opt/ablunit-core:ro" -e ABLUNIT_CORE=/opt/ablunit-core/ABLUnitCore.p); fi
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/repo:ro" -v "$OE_LINUX:/usr/dlc:ro" "${extra[@]}" gallop-linux-tests "$@"
