@@ -52,10 +52,11 @@ class Gallop.Http.ByteBuffer:
         end.
         /* MEMPTR assignment shares the pointer (and locals are freed on exit), so copy the bytes. */
         do on error undo, throw:
+            /* copy-lob between MEMPTRs is one bulk copy (get-bytes/put-bytes would copy twice through a RAW) */
             if Size > 0 then
             do:
                 set-size(mNew) = Size.
-                put-bytes(mNew, 1) = get-bytes(mBuf, 1, Size).
+                copy-lob from mBuf starting at 1 for Size to mNew overlay at 1 no-convert.
             end.
             set-size(mBuf) = 0.
             AllocatedBytes = AllocatedBytes - iCapacity.
@@ -64,7 +65,7 @@ class Gallop.Http.ByteBuffer:
             assign AllocatedBytes = AllocatedBytes + iNewCap
                    iCapacity      = iNewCap.
             if Size > 0 then
-                put-bytes(mBuf, 1) = get-bytes(mNew, 1, Size).
+                copy-lob from mNew starting at 1 for Size to mBuf overlay at 1 no-convert.
             finally:
                 set-size(mNew) = 0.
             end finally.
@@ -75,7 +76,7 @@ class Gallop.Http.ByteBuffer:
     method public void Append(pmSource as memptr, piOffset as int64, piLength as int64):
         if piLength <= 0 then return.
         Reserve(piLength).
-        put-bytes(mBuf, Size + 1) = get-bytes(pmSource, piOffset, piLength).
+        copy-lob from pmSource starting at piOffset for piLength to mBuf overlay at Size + 1 no-convert.
         Size = Size + piLength.
     end method.
 
@@ -93,7 +94,7 @@ class Gallop.Http.ByteBuffer:
 
     /* Copy all bytes into pmTarget starting at 1-based piAt (caller guarantees room). */
     method public void CopyTo(pmTarget as memptr, piAt as int64):
-        put-bytes(pmTarget, piAt) = get-bytes(mBuf, 1, Size).
+        copy-lob from mBuf starting at 1 for Size to pmTarget overlay at piAt no-convert.
     end method.
 
     /* Forget the contents but keep the allocation. */
@@ -112,7 +113,7 @@ class Gallop.Http.ByteBuffer:
     end method.
 
     method public void CopySliceTo(pmTarget as memptr, piAt as int64, piFrom as int64, piLength as int64):
-        put-bytes(pmTarget, piAt) = get-bytes(mBuf, piFrom, piLength).
+        copy-lob from mBuf starting at piFrom for piLength to pmTarget overlay at piAt no-convert.
     end method.
 
     /* Append text encoded in pcCodepage. */

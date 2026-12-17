@@ -37,6 +37,7 @@ Decisions: name **Gallop** (package root `Gallop.*`, repo `Gallop`); v1 = full-f
 4. **Bodies & auth**: JSON, form, multipart, file streaming, Basic/Bearer, proxy.
 5. **Compression** (inflate in ABL) and perf tuning against benchmark.
 6. **Docs, examples, release** (tag v0.1.0, GitHub Actions can't run OpenEdge → document manual test run).
+   - **Optional debug tracing** (agreed 2026-12-17): `Client:Trace` takes a small writer interface (`ITraceWriter`); default sink is `LOG-MANAGER:WRITE-MESSAGE` (works with `-clientlog`), plus file/stdout sinks. Logs request line + headers, status + headers, timings (connect, first byte, total), bytes in/out, pooled-connection reuse, redirect hops and decode ratios. Safe by default: no bodies, `Authorization`/`Cookie`/`Proxy-Authorization` values redacted; bodies are an explicit opt-in with a size cap. Zero cost when unset. Deliberately **not** built on `OpenEdge.Net.HTTP.Trace` (its `TraceableRequest`/`ExchangeData` are tied to the stock client's types and would add an `OpenEdge.Net.pl` dependency Gallop does not otherwise have). Tests first, plus a leak scenario.
 
 ## Critical files (to be created)
 `.gitignore`, `README.md`, `openedge-project.json`, `src/Gallop/Http/*.cls`, `tests/**/*.cls` (ABLUnit), `bench/Benchmark.p`, `tests/server/` (local test server scripts).
