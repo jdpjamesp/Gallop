@@ -18,6 +18,12 @@ class Gallop.Http.Response:
        decoded view (Content-Encoding and Content-Length removed) and RawHeaders still has everything. */
     define public property RawHeaders as HeaderCollection no-undo get. private set.
 
+    /* Trailer fields of a chunked response, all of them. Those that cannot affect how the response is handled are also in
+       Headers; framing, auth, cookie and payload trailers are only here (RFC 9110 6.5.1). */
+    define public property Trailers as HeaderCollection no-undo
+        get.
+        set.
+
     /* True when Gallop decompressed the body (gzip/deflate). */
     define public property WasDecoded as logical no-undo get. private set.
 
@@ -37,7 +43,8 @@ class Gallop.Http.Response:
                ReasonPhrase = pcReason
                Headers      = poHeaders
                Body         = poBody
-               RawHeaders   = poHeaders.
+               RawHeaders   = poHeaders
+               Trailers     = new HeaderCollection().
     end constructor.
 
     /* A decoded response: poHeaders is the decoded view, poRawHeaders what the server sent. */

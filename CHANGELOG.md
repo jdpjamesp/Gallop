@@ -9,6 +9,12 @@ All notable changes to Gallop are documented here. Format follows
 - First release. `Gallop.Version`, `build/build-release.ps1` (r-code `.pl` + zip), `examples/`, README quick start.
 - Linux support, tested on OpenEdge 12.8.12 for Linux (Docker harness in `tests/docker/`). Fixed: refused connects raised a STOP, and relative upload paths were searched on the PROPATH only.
 - Faster chunked and read-until-close downloads: bodies without a size hint are gathered in 4 MB segments and copied once (500 MB chunked: 2,338 -> 1,429 ms on Windows, 1,600 -> 1,232 ms on Linux), chunk sizes are parsed from bytes with a repeated-size-line fast path, and the read timeout socket option is no longer reset on every read.
+- Hardening from the code review: `Client:MaxHeaderSize` / `MaxResponseSize` and `ResponseTooLargeError`; huge Content-Length no longer pre-allocated;
+  chunked trailers kept in `Response:Trailers` and not merged when they affect framing/cookies/auth/payload; a response with both
+  chunked and Content-Length is not reused; absurd `Keep-Alive` numbers ignored; cross-origin redirects also drop API-key style headers
+  (`RedactedHeaders`); redirect Locations and request methods with control characters refused; `RequestBuilder` last body call wins;
+  proxy URL validation (port, percent escapes, bracketed IPv6); secret query parameters masked in traces (`RedactedQueryParams`);
+  local request errors no longer close healthy pooled connections.
 - Debug tracing: `Client:Trace` (`ITraceWriter`; `FileTraceWriter`, `LogManagerTraceWriter`), `TraceBodies`, `TraceBodyLimit`, `RedactedHeaders`. See `docs/TRACING.md`.
 - Reverse-proxy hardening: `Keep-Alive: timeout=N, max=M` limits pooled-connection lifetime; identical duplicate `Content-Length` accepted, conflicting values rejected; obsolete folded header lines joined; reverse-proxy test pass.
 - Compression (phase 5): pure-ABL inflate for gzip/deflate responses (`Client:Decompress`, on by default; sends

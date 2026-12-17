@@ -58,6 +58,11 @@ class Gallop.Http.UrlTest:
     end method.
 
     @Test(expected="Gallop.Http.Errors.InvalidUrlError").
+    method public void ResolveRejectsControlCharactersInAReference():
+        Url:Parse("http://example.com/a"):Resolve("/x" + chr(13) + chr(10) + "X-Injected: 1").
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.InvalidUrlError").
     method public void RejectsMissingScheme():
         Url:Parse("example.com/path").
     end method.

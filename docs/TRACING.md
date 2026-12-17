@@ -34,3 +34,7 @@ timestamped). Implement `ITraceWriter:Write(pcLine)` for anything else.
 
 This is Gallop's own trace. It is deliberately not built on `OpenEdge.Net.HTTP.Trace`, which is tied to the stock client's
 request/response types and would make `OpenEdge.Net.pl` a dependency.
+
+## Query-string secrets
+Values of query parameters named in `Client:RedactedQueryParams` (default: key, api_key, apikey, token, access_token, auth,
+password, passwd, secret, client_secret, sig, signature; case-insensitive) are shown as `<redacted>` in `>`, `*` and `done` lines.

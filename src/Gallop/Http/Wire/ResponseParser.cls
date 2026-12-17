@@ -4,6 +4,7 @@ using Gallop.Http.ByteBuffer.
 using Progress.Collections.List.
 using Gallop.Http.HeaderCollection.
 using Gallop.Http.Errors.ProtocolError.
+using Gallop.Http.Errors.ResponseTooLargeError.
 
 block-level on error undo, throw.
 
@@ -64,6 +65,15 @@ class Gallop.Http.Wire.ResponseParser:
     /* Chunked and read-until-close bodies have no size hint, so doubling one buffer would copy the data several times.
        Instead they are collected in fixed segments and copied once, exactly sized, when the body ends. */
     define public property SegmentSize as int64 no-undo initial 4194304 get. set.
+    /* Limits against a hostile or broken server. MaxBodySize 0 = unlimited. A Content-Length above PreallocLimit is not
+       allocated up front (the announcement could be a lie); such bodies are gathered in segments as the bytes arrive. */
+    define public property MaxHeaderSize as int64 no-undo initial 65536 get. set.
+    define public property MaxBodySize   as int64 no-undo initial 0 get. set.
+    define public property PreallocLimit as int64 no-undo initial 268435456 get. set.
+    /* Chunked trailers, all of them. Those that are safe also appear in Headers (see AddTrailer). */
+    define public property Trailers as HeaderCollection no-undo get. private set.
+    define private variable iBodyTotal as int64 no-undo.
+    define private variable lSegLen    as logical no-undo.   /* sized body gathered in segments (very large Content-Length) */
     define private variable oCur  as ByteBuffer          no-undo.
     define private variable oSegs as List<ByteBuffer>    no-undo.
 
@@ -85,6 +95,7 @@ class Gallop.Http.Wire.ResponseParser:
         lHeadRequest = plHeadRequest.
         oHead   = new ByteBuffer(1024).
         Headers = new HeaderCollection().
+        Trailers = new HeaderCollection().
         Body    = new ByteBuffer(1).
     end constructor.
 
@@ -113,6 +124,8 @@ class Gallop.Http.Wire.ResponseParser:
             if iMatch = 4 then
             do:
                 oHead:Append(pmData, iPos, j - iPos + 1).
+                if oHead:Size > MaxHeaderSize then
+                    undo, throw new ResponseTooLargeError(substitute("Response headers exceed &1 bytes", MaxHeaderSize)).
                 iPos   = j + 1.
                 iMatch = 0.
                 ParseHead().
@@ -124,6 +137,8 @@ class Gallop.Http.Wire.ResponseParser:
         do:
             /* header block still incomplete: stash what we have */
             oHead:Append(pmData, iPos, piLength - iPos + 1).
+            if oHead:Size > MaxHeaderSize then
+                undo, throw new ResponseTooLargeError(substitute("Response headers exceed &1 bytes", MaxHeaderSize)).
             return.
         end.
 
@@ -143,7 +158,7 @@ class Gallop.Http.Wire.ResponseParser:
                 undo, throw new ProtocolError("Connection closed before the response headers were complete").
             when {&st-len} then
                 undo, throw new ProtocolError(substitute("Connection closed after &1 of &2 body bytes",
-                                                         Body:Size, iExpected)).
+                                                         BodyBytes(), iExpected)).
             when {&st-close} then
                 assign iState = {&st-done}.
             when {&st-chunk-size} or when {&st-chunk-data} or when {&st-chunk-end} or when {&st-trailer} then
@@ -154,6 +169,9 @@ class Gallop.Http.Wire.ResponseParser:
 
     /* Append body bytes of an unsized body (chunked or read-until-close) to the current segment. */
     method private void AppendBody(pmData as memptr, piOffset as int64, piLength as int64):
+        iBodyTotal = iBodyTotal + piLength.
+        if MaxBodySize > 0 and iBodyTotal > MaxBodySize then
+            undo, throw new ResponseTooLargeError(substitute("Response body exceeds &1 bytes", MaxBodySize)).
         if oCur:Size + piLength > SegmentSize and oCur:Size > 0 then
         do:
             if not valid-object(oSegs) then oSegs = new List<ByteBuffer>().
@@ -203,14 +221,25 @@ class Gallop.Http.Wire.ResponseParser:
         oSegs = ?.
     end method.
 
+    method private int64 BodyBytes():
+        return (if lSegLen then iBodyTotal else Body:Size).
+    end method.
+
     method private void FeedBody(pmData as memptr, piOffset as int64, piLength as int64):
         define variable iTake as int64 no-undo.
         if iState = {&st-len} then
         do:
-            iTake = minimum(piLength, iExpected - Body:Size).
-            Body:Append(pmData, piOffset, iTake).
+            iTake = minimum(piLength, iExpected - BodyBytes()).
+            if lSegLen then
+                AppendBody(pmData, piOffset, iTake).
+            else
+                Body:Append(pmData, piOffset, iTake).
             ExtraBytes = ExtraBytes + piLength - iTake.
-            if Body:Size >= iExpected then iState = {&st-done}.
+            if BodyBytes() >= iExpected then
+            do:
+                iState = {&st-done}.
+                Assemble().
+            end.
         end.
         else if iState = {&st-close} then
             AppendBody(pmData, piOffset, piLength).
@@ -232,10 +261,13 @@ class Gallop.Http.Wire.ResponseParser:
             if iState = {&st-chunk-data} then
             do:
                 iTake = minimum(iEnd - iPos + 1, iChunkLeft).
-                if oCur:Size + iTake > SegmentSize and oCur:Size > 0 then
+                if oCur:Size + iTake > SegmentSize and oCur:Size > 0 or MaxBodySize > 0 then
                     AppendBody(pmData, iPos, iTake).
                 else
+                do:
                     oCur:Append(pmData, iPos, iTake).
+                    iBodyTotal = iBodyTotal + iTake.
+                end.
                 assign iPos       = iPos + iTake
                        iChunkLeft = iChunkLeft - iTake.
                 if iChunkLeft = 0 then
@@ -327,8 +359,27 @@ class Gallop.Http.Wire.ResponseParser:
         if cLine = "" then
             iState = {&st-done}.
         else
-            AddHeaderLine(cLine).
+            AddTrailer(cLine).
         cLine = "".
+    end method.
+
+    /* Trailers arrive after the body, when the headers have already been acted on. RFC 9110 6.5.1: ignore those that
+       would change framing, routing, auth or payload handling. All trailers stay available in Trailers; only the safe
+       ones are also added to Headers. */
+    method private void AddTrailer(pcLine as character):
+        define variable iColon as integer   no-undo.
+        define variable cName  as character no-undo.
+        define variable cValue as character no-undo.
+        iColon = index(pcLine, ":").
+        if iColon < 2 then
+            undo, throw new ProtocolError(substitute("Malformed header line: &1", pcLine)).
+        assign cName  = trim(substring(pcLine, 1, iColon - 1))
+               cValue = trim(substring(pcLine, iColon + 1)).
+        Trailers:Add(cName, cValue).
+        if lookup(lc(cName), "content-length,content-encoding,transfer-encoding,content-type,content-range,content-language,content-location,"
+                  + "set-cookie,set-cookie2,authorization,proxy-authorization,proxy-authenticate,www-authenticate,host,location,"
+                  + "trailer,connection,keep-alive,te,upgrade,cache-control,expires,vary,date,retry-after,age") = 0 then
+            Headers:Add(cName, cValue).
     end method.
 
     method private void AddHeaderLine(pcLine as character):
@@ -393,7 +444,9 @@ class Gallop.Http.Wire.ResponseParser:
             cCoding = lc(trim(Headers:Get("Transfer-Encoding"))).
             if cCoding = "chunked" then
             do:
-                /* Transfer-Encoding overrides Content-Length (RFC 9112 6.3) */
+                /* Transfer-Encoding overrides Content-Length (RFC 9112 6.3); having both is a framing red flag
+                   (RFC 9112 6.1), so the connection is not reused. */
+                if Headers:Has("Content-Length") then lKeepAlive = false.
                 assign Body   = new ByteBuffer(16384)
                        oCur   = Body
                        iState = {&st-chunk-size}
@@ -414,7 +467,15 @@ class Gallop.Http.Wire.ResponseParser:
                 iState = {&st-done}.
             else
             do:
-                Body = new ByteBuffer(iExpected). /* one exact allocation */
+                if MaxBodySize > 0 and iExpected > MaxBodySize then
+                    undo, throw new ResponseTooLargeError(substitute("Content-Length &1 exceeds the limit of &2 bytes", iExpected, MaxBodySize)).
+                if iExpected > PreallocLimit then
+                    /* too big to trust: gather in segments as the bytes actually arrive */
+                    assign Body    = new ByteBuffer(SegmentSize)
+                           oCur    = Body
+                           lSegLen = true.
+                else
+                    Body = new ByteBuffer(iExpected). /* one exact allocation */
                 iState = {&st-len}.
             end.
         end.
@@ -447,9 +508,11 @@ class Gallop.Http.Wire.ResponseParser:
         if cHint = ? then return.
         do i = 1 to num-entries(cHint):
             cPart = lc(trim(entry(i, cHint))).
-            if cPart begins "timeout=" and trim(substring(cPart, 9), "0123456789") = "" and length(substring(cPart, 9)) > 0 then
+            if cPart begins "timeout=" and trim(substring(cPart, 9), "0123456789") = "" and length(substring(cPart, 9)) > 0
+               and length(substring(cPart, 9)) <= 9 then
                 KeepAliveTimeoutSeconds = integer(substring(cPart, 9)).
-            else if cPart begins "max=" and trim(substring(cPart, 5), "0123456789") = "" and length(substring(cPart, 5)) > 0 then
+            else if cPart begins "max=" and trim(substring(cPart, 5), "0123456789") = "" and length(substring(cPart, 5)) > 0
+                    and length(substring(cPart, 5)) <= 9 then
                 if integer(substring(cPart, 5)) <= 1 then lKeepAlive = false.
         end.
     end method.

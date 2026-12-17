@@ -53,8 +53,14 @@ class Gallop.Http.Url:
         define variable iQ        as integer   no-undo.
         define variable iFirst    as integer   no-undo.
         define variable iColon    as integer   no-undo.
+        define variable i         as integer   no-undo.
 
         cRef = trim(pcRef).
+        /* a Location comes from the server: no control characters (they would split the follow-up request line) */
+        do i = 1 to length(cRef):
+            if asc(substring(cRef, i, 1)) < 32 or asc(substring(cRef, i, 1)) = 127 then
+                undo, throw new InvalidUrlError("Redirect target contains control characters").
+        end.
         iHash = index(cRef, "#").
         if iHash > 0 then cRef = substring(cRef, 1, iHash - 1).
         cRef = replace(cRef, " ", "%20").

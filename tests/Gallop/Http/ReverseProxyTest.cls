@@ -226,7 +226,7 @@ class Gallop.Http.ReverseProxyTest:
         define variable oFake as FakeTransport no-undo.
         define variable oResp as Response      no-undo.
         oFake = oNet:Add().
-        oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + "Content-Length: 999" + cCrLf + cCrLf +
+        oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf +
                       "5" + cCrLf + "hello" + cCrLf + "0" + cCrLf + "X-Checksum: abc" + cCrLf + cCrLf).
         oFake:Enqueue(Ok("next")).
         oResp = Get("http://example.com/a").

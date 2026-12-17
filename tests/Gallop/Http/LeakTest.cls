@@ -181,6 +181,27 @@ class Gallop.Http.LeakTest:
                     /* expected */
                 end catch.
             end.
+            /* hostile sizes: refused up front, and a lying Content-Length that is gathered in segments then abandoned */
+            do on error undo, leave:
+                oP = new ResponseParser().
+                oP:MaxBodySize = 100.
+                FeedWire(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 5000" + cCrLf + cCrLf).
+                catch e3 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            do on error undo, leave:
+                oP = new ResponseParser().
+                oP:MaxHeaderSize = 50.
+                FeedWire(oP, "HTTP/1.1 200 OK" + cCrLf + "X-Pad: " + fill("a", 100) + cCrLf + cCrLf).
+                catch e4 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            oP = new ResponseParser().
+            oP:PreallocLimit = 10.
+            oP:SegmentSize = 16.
+            FeedWire(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 900000000000" + cCrLf + cCrLf + fill("x", 100)).
         end.
         oP = ?.
         AssertNoLeak(iBase).

@@ -75,6 +75,22 @@ class Gallop.Http.RequestBuilderTest:
     end method.
 
     @Test.
+    method public void ALaterBodyReplacesAnEarlierFileSource():
+        define variable oReq as Request no-undo.
+        oReq = RequestBuilder:Put("http://h/f"):File("README.md", "text/markdown"):Body("later", "text/plain"):Build().
+        Assert:IsFalse(valid-object(oReq:BodySource)).
+        Assert:Equals("later", oReq:Body:AsCharacter()).
+    end method.
+
+    @Test.
+    method public void ALaterFileSourceReplacesAnEarlierBody():
+        define variable oReq as Request no-undo.
+        oReq = RequestBuilder:Put("http://h/f"):Body("earlier", "text/plain"):File("README.md", "text/markdown"):Build().
+        Assert:IsTrue(valid-object(oReq:BodySource)).
+        Assert:IsFalse(valid-object(oReq:Body) and oReq:Body:Size > 0).
+    end method.
+
+    @Test.
     method public void ExplicitHeaderBeatsTheBodyContentType():
         define variable oReq as Request no-undo.
         oReq = RequestBuilder:Post("http://h/"):Header("Content-Type", "application/vnd.x+json")

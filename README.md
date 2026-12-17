@@ -28,6 +28,12 @@ HTTP error statuses (404, 500, ...) come back as ordinary responses; transport p
 (`ConnectError`, `TimeoutError`, `TlsError` and subclasses, `DecompressionError`, ...). The Client keeps idle connections
 open for reuse, so create one and share it; call `Close()` when done.
 
+Limits against hostile or broken servers: `Client:MaxHeaderSize` (default 64 KB) and `Client:MaxResponseSize` (default 0 =
+unlimited) raise `ResponseTooLargeError`; a huge `Content-Length` is never allocated up front. Chunked trailers are in
+`Response:Trailers`; those that could change how a response is handled (framing, cookies, auth, payload headers) are not
+merged into `Response:Headers`. Redirects to another origin drop `Authorization`, `Cookie`, and every header in
+`Client:RedactedHeaders` (API keys and the like).
+
 Runnable examples are in [examples/](examples/): GET and POST JSON, downloading to a file, auth/cookies/default headers,
 error handling and timeouts, compression and tracing. Run one with `build/example.sh examples/01-get-json.p`.
 

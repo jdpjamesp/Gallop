@@ -27,6 +27,7 @@ class Gallop.Http.ProxyOptions:
         define variable oProxy as ProxyOptions no-undo.
         define variable iPort  as integer      no-undo initial 8080.
         define variable iAt    as integer      no-undo.
+        define variable cPort  as character    no-undo.
 
         if lc(pcUrl) begins "https://" then
             undo, throw new InvalidUrlError("https proxies are not supported (OpenEdge sockets cannot tunnel TLS)").
@@ -36,9 +37,25 @@ class Gallop.Http.ProxyOptions:
         if iAt > 0 then assign cAuth = substring(cRest, 1, iAt - 1)  cHP = substring(cRest, iAt + 1).
         else cHP = cRest.
         if cHP = "" then undo, throw new InvalidUrlError(substitute("Bad proxy URL: &1", pcUrl)).
-        if index(cHP, ":") > 0 then
-            assign iPort = integer(substring(cHP, index(cHP, ":") + 1))
+        if cHP begins "[" then
+        do:
+            /* bracketed IPv6 literal: [::1] or [::1]:3128 */
+            if index(cHP, "]") = 0 then undo, throw new InvalidUrlError(substitute("Bad proxy URL: &1", pcUrl)).
+            cPort = substring(cHP, index(cHP, "]") + 1).
+            cHP   = substring(cHP, 2, index(cHP, "]") - 2).
+            if cPort begins ":" then cPort = substring(cPort, 2).
+            else if cPort <> "" then undo, throw new InvalidUrlError(substitute("Bad proxy URL: &1", pcUrl)).
+        end.
+        else if index(cHP, ":") > 0 then
+            assign cPort = substring(cHP, index(cHP, ":") + 1)
                    cHP   = substring(cHP, 1, index(cHP, ":") - 1).
+        if cPort <> "" then
+        do:
+            if length(cPort) > 5 or trim(cPort, "0123456789") <> "" or int64(cPort) < 1 or int64(cPort) > 65535 then
+                undo, throw new InvalidUrlError(substitute("Bad proxy port: &1", cPort)).
+            iPort = integer(cPort).
+        end.
+        if cHP = "" then undo, throw new InvalidUrlError(substitute("Bad proxy URL: &1", pcUrl)).
         oProxy = new ProxyOptions(cHP, iPort).
         if cAuth <> ? and cAuth <> "" then
         do:
@@ -56,6 +73,8 @@ class Gallop.Http.ProxyOptions:
             i = i + 1.
             if substring(pcText, i, 1) = "%" and i + 2 <= length(pcText) then
             do:
+                if index(cHex, caps(substring(pcText, i + 1, 1))) = 0 or index(cHex, caps(substring(pcText, i + 2, 1))) = 0 then
+                    undo, throw new InvalidUrlError("Bad percent escape in proxy credentials").
                 cOut = cOut + chr((index(cHex, caps(substring(pcText, i + 1, 1))) - 1) * 16
                                   + index(cHex, caps(substring(pcText, i + 2, 1))) - 1).
                 i = i + 2.

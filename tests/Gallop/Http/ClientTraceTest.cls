@@ -54,6 +54,18 @@ class Gallop.Http.ClientTraceTest:
     end method.
 
     @Test.
+    method public void SecretQueryParametersAreMaskedInTheTrace():
+        define variable oFake as FakeTransport no-undo.
+        oFake = oNet:Add().
+        oFake:Enqueue(Ok("x")).
+        oClient:Execute(RequestBuilder:Get("http://example.com/a?page=2&api_key=SECRET123&Token=T0K3N"):Build()).
+        Assert:IsTrue(oTrace:Has("page=2")).
+        Assert:IsFalse(oTrace:Has("SECRET123")).
+        Assert:IsFalse(oTrace:Has("T0K3N")).
+        Assert:IsTrue(oTrace:Has("api_key=<redacted>")).
+    end method.
+
+    @Test.
     method public void SecretsAreRedactedInRequestAndResponseHeaders():
         define variable oFake as FakeTransport no-undo.
         oFake = oNet:Add().

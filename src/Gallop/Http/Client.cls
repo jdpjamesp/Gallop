@@ -3,6 +3,7 @@ using Gallop.Http.ByteBuffer.
 using Gallop.Http.Compression.ContentDecoder.
 using Gallop.Http.Cookies.CookieJar.
 using Gallop.Http.Errors.ConnectError.
+using Gallop.Http.Errors.InvalidRequestError.
 using Gallop.Http.ProxyOptions.
 using Gallop.Http.Errors.TimeoutError.
 using Gallop.Http.Errors.TooManyRedirectsError.
@@ -46,6 +47,17 @@ class Gallop.Http.Client:
         get.
         set.
 
+    /* Largest response header block, in bytes; a bigger one raises ResponseTooLargeError. */
+    define public property MaxHeaderSize as int64 no-undo initial 65536
+        get.
+        set.
+
+    /* Largest response body on the wire, in bytes (0 = unlimited); a bigger one raises ResponseTooLargeError. A
+       Content-Length above the limit is refused before any body byte is read. */
+    define public property MaxResponseSize as int64 no-undo initial 0
+        get.
+        set.
+
     /* Largest decoded body, in bytes; bigger ones raise DecodedSizeLimitError (decompression-bomb guard). */
     define public property MaxDecodedSize as int64 no-undo initial 536870912
         get.
@@ -70,6 +82,12 @@ class Gallop.Http.Client:
 
     /* Also trace request and response bodies (text types only), each cut to TraceBodyLimit bytes. Bodies can hold
        secrets: only for debugging. */
+    /* Query parameters whose values are masked in trace output (comma separated, case-insensitive). */
+    define public property RedactedQueryParams as character no-undo
+        initial "key,api_key,apikey,token,access_token,auth,password,passwd,secret,client_secret,sig,signature"
+        get.
+        set.
+
     define public property TraceBodies as logical no-undo initial false
         get.
         set.
@@ -262,7 +280,8 @@ class Gallop.Http.Client:
         do i = 1 to poFrom:Headers:Count:
             cName = poFrom:Headers:NameAt(i).
             if not lKeepBody and lookup(cName, "Content-Type,Content-Length,Content-Encoding,Transfer-Encoding") > 0 then next.
-            if not lSameOrg and lookup(cName, "Authorization,Proxy-Authorization,Cookie,Host") > 0 then next.
+            if not lSameOrg and (lookup(cName, "Authorization,Proxy-Authorization,Cookie,Host") > 0
+                                 or lookup(lc(cName), lc(replace(RedactedHeaders, " ", ""))) > 0) then next.   /* API keys etc. too */
             oNew:Headers:Add(cName, poFrom:Headers:ValueAt(i)).
         end.
         if lKeepBody then assign oNew:Body = poFrom:Body  oNew:BodySource = poFrom:BodySource.
@@ -320,8 +339,31 @@ class Gallop.Http.Client:
         if valid-object(Trace) then Trace:Write("[gallop] " + pcLine).
     end method.
 
+    /* The URL for the trace, with the values of secret-looking query parameters (RedactedQueryParams) masked. */
     method private character UrlText(poUrl as Url):
-        return poUrl:Scheme + "://" + poUrl:HostHeader + poUrl:PathAndQuery.
+        define variable cPQ    as character no-undo.
+        define variable cQuery as character no-undo.
+        define variable cOut   as character no-undo.
+        define variable cPair  as character no-undo.
+        define variable cHide  as character no-undo.
+        define variable i      as integer   no-undo.
+        define variable iEq    as integer   no-undo.
+        cPQ = poUrl:PathAndQuery.
+        if index(cPQ, "?") > 0 then
+        do:
+            assign cQuery = substring(cPQ, index(cPQ, "?") + 1)
+                   cPQ    = substring(cPQ, 1, index(cPQ, "?") - 1)
+                   cHide  = lc(replace(RedactedQueryParams, " ", "")).
+            do i = 1 to num-entries(cQuery, "&"):
+                cPair = entry(i, cQuery, "&").
+                iEq = index(cPair, "=").
+                if iEq > 0 and lookup(lc(substring(cPair, 1, iEq - 1)), cHide) > 0 then
+                    cPair = substring(cPair, 1, iEq) + "<redacted>".
+                cOut = cOut + (if i > 1 then "&" else "") + cPair.
+            end.
+            cPQ = cPQ + "?" + cOut.
+        end.
+        return poUrl:Scheme + "://" + poUrl:HostHeader + cPQ.
     end method.
 
     method private void TraceHeaders(pcPrefix as character, poHeaders as HeaderCollection):
@@ -377,6 +419,7 @@ class Gallop.Http.Client:
         define variable oBody    as ByteBuffer     no-undo.
         define variable oView    as HeaderCollection no-undo.
         define variable oOld     as ByteBuffer     no-undo.
+        define variable oDecoded as Response       no-undo.
         define variable i        as integer        no-undo.
         define variable cName    as character      no-undo.
 
@@ -399,7 +442,9 @@ class Gallop.Http.Client:
                 TraceLine(substitute("* decoded &1: &2 -> &3 bytes", cCoding, poResp:Body:Size, oBody:Size)).
             oOld = poResp:Body.
             delete object oOld.            /* the compressed bytes are no longer needed */
-            return new Response(poResp:StatusCode, poResp:ReasonPhrase, oView, oBody, poResp:Headers).
+            oDecoded = new Response(poResp:StatusCode, poResp:ReasonPhrase, oView, oBody, poResp:Headers).
+            oDecoded:Trailers = poResp:Trailers.
+            return oDecoded.
             finally:
                 delete object oDecoder.
             end finally.
@@ -438,6 +483,7 @@ class Gallop.Http.Client:
     method private Response Attempt(poRequest as Request, pdtDeadline as datetime-tz, output plRetry as logical):
         define variable oTransport as ISocketTransport no-undo.
         define variable oParser    as ResponseParser   no-undo.
+        define variable oResp      as Response         no-undo.
         define variable mBuf       as memptr           no-undo.
         define variable iRead      as int64            no-undo.
         define variable lReused    as logical          no-undo.
@@ -462,16 +508,21 @@ class Gallop.Http.Client:
         /* Whatever happens below, the buffer is freed and the transport is pooled or closed. */
         do on error undo, throw:
             oParser = new ResponseParser(poRequest:Method = "HEAD").
+            assign oParser:MaxHeaderSize = MaxHeaderSize
+                   oParser:MaxBodySize   = MaxResponseSize.
             set-size(mBuf) = ReadBufferSize.
 
             do on error undo, throw:
                 SendRequest(oTransport, poRequest, lKeep).
                 catch e as Progress.Lang.Error:
-                    if lRetryable then
+                    /* a stale socket fails the write; a bad request or a timeout would fail again on a fresh one */
+                    if lRetryable and not type-of(e, InvalidRequestError) and not type-of(e, TimeoutError) then
                     do:
                         plRetry = true.
                         return ?.
                     end.
+                    /* rejected before a single byte was written (a bad header, say): the socket is still clean */
+                    if type-of(e, InvalidRequestError) and iSentBytes = 0 then lPoolIt = lKeep.
                     undo, throw e.
                 end catch.
             end.
@@ -514,7 +565,9 @@ class Gallop.Http.Client:
         end.
 
         iWireBytes = oParser:Body:Size.
-        return new Response(oParser:StatusCode, oParser:ReasonPhrase, oParser:Headers, oParser:Body).
+        oResp = new Response(oParser:StatusCode, oParser:ReasonPhrase, oParser:Headers, oParser:Body).
+        oResp:Trailers = oParser:Trailers.
+        return oResp.
     end method.
 
     /* The request bytes: head plus inline body, or head followed by the streamed body in chunks. */

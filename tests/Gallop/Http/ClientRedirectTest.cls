@@ -142,6 +142,30 @@ class Gallop.Http.ClientRedirectTest:
     end method.
 
     @Test.
+    method public void CrossOriginRedirectDropsApiKeyHeadersAndDefaultHeaderCredentials():
+        define variable oF1 as FakeTransport no-undo.
+        define variable oF2 as FakeTransport no-undo.
+        oF1 = oNet:Add().
+        oF2 = oNet:Add().
+        oF1:Enqueue(Redirect(302, "http://other.example.org/x")).
+        oF2:Enqueue(Ok("y")).
+        oClient:DefaultHeaders:Add("X-Api-Key", "topsecret").
+        oClient:Execute(RequestBuilder:Get("http://example.com/"):Header("DB-Api-Key", "k2"):Header("X-Keep", "1"):Build()).
+        Assert:IsTrue(index(oF1:Sent:AsCharacter(), "X-Api-Key: topsecret") > 0).
+        Assert:IsFalse(index(oF2:Sent:AsCharacter(), "topsecret") > 0).
+        Assert:IsFalse(index(oF2:Sent:AsCharacter(), "k2") > 0).
+        Assert:IsTrue(index(oF2:Sent:AsCharacter(), "X-Keep: 1") > 0).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.InvalidUrlError").
+    method public void RedirectLocationWithALineBreakIsRefusedNotInjected():
+        define variable oFake as FakeTransport no-undo.
+        oFake = oNet:Add().
+        oFake:Enqueue(Redirect(302, "/x" + chr(10) + "X-Injected: 1")).
+        oClient:Execute(RequestBuilder:Get("http://example.com/"):Build()).
+    end method.
+
+    @Test.
     method public void SameOriginRedirectKeepsCredentials():
         define variable oFake as FakeTransport no-undo.
         oFake = oNet:Add().

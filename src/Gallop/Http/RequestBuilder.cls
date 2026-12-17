@@ -63,7 +63,8 @@ class Gallop.Http.RequestBuilder:
     end method.
 
     method public RequestBuilder Body(poBytes as ByteBuffer, pcContentType as character):
-        oRequest:Body = poBytes.
+        assign oRequest:Body       = poBytes
+               oRequest:BodySource = ?.   /* the last body call wins: never both */
         if pcContentType <> ? and pcContentType <> "" then
             oRequest:Headers:Set("Content-Type", pcContentType).
         return this-object.

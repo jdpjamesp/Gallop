@@ -42,7 +42,7 @@ class Gallop.Http.Wire.RequestWriter:
         lBody    = (valid-object(poRequest:Body) and poRequest:Body:Size > 0)
                    or (valid-object(poRequest:BodySource) and poRequest:BodySource:ContentLength > 0).
 
-        cHead = poRequest:Method + " "
+        cHead = CheckedMethod(poRequest:Method) + " "
               + (if poRequest:AbsoluteForm then poRequest:Url:Scheme + "://" + poRequest:Url:HostHeader else "")
               + poRequest:Url:PathAndQuery + " HTTP/1.1" + cCrLf.
         if not oHeaders:Has("Host") then
@@ -70,6 +70,18 @@ class Gallop.Http.Wire.RequestWriter:
         oOut = new ByteBuffer(length(cHead, "RAW")).
         oOut:AppendLongchar(cHead, "utf-8").
         return oOut.
+    end method.
+
+    /* RFC 9110 token: letters, digits and !#$%&'*+-.^_`|~ only, so no space or line break can reach the request line. */
+    method private static character CheckedMethod(pcMethod as character):
+        define variable i as integer no-undo.
+        if pcMethod = "" or pcMethod = ? then
+            undo, throw new InvalidRequestError("Request method is empty").
+        do i = 1 to length(pcMethod):
+            if index("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&'*+-.^_`|~~", substring(pcMethod, i, 1)) = 0 then
+                undo, throw new InvalidRequestError("Illegal character in request method").
+        end.
+        return pcMethod.
     end method.
 
     method private static character CheckedName(pcName as character):

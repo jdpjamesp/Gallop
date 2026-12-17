@@ -120,6 +120,28 @@ class Gallop.Http.ClientKeepAliveTest:
         Assert:Equals(1, oF1:CloseCount).
     end method.
 
+    @Test.
+    method public void ALocalRequestErrorDoesNotCloseHealthyPooledConnections():
+        define variable oF1     as FakeTransport no-undo.
+        define variable oClient as Client        no-undo.
+        define variable lThrown as logical       no-undo.
+        oF1 = oNet:Add().
+        oF1:Enqueue(Ok("first")).
+        oF1:Enqueue(Ok("third")).
+        oClient = new Client(oNet).
+        Get(oClient, "http://example.com/").
+        do on error undo, leave:
+            oClient:Execute(RequestBuilder:Get("http://example.com/"):Header("X-Bad", "a" + chr(10) + "b"):Build()).
+            catch e as Progress.Lang.Error:
+                lThrown = type-of(e, Gallop.Http.Errors.InvalidRequestError).
+            end catch.
+        end.
+        Assert:IsTrue(lThrown).
+        Assert:Equals(0, oF1:CloseCount).
+        Assert:Equals("third", Get(oClient, "http://example.com/"):AsText()).
+        Assert:Equals(1, oNet:CreatedCount).
+    end method.
+
     @Test(expected="Gallop.Http.Errors.ProtocolError").
     method public void StaleConnectionIsNotRetriedForPost():
         define variable oF1     as FakeTransport no-undo.

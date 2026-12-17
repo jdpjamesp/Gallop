@@ -1,6 +1,7 @@
 using OpenEdge.Core.Assert.
 using Gallop.Http.Wire.ResponseParser.
 using Gallop.Http.Support.Bytes.
+using Gallop.Http.ByteBuffer.
 
 block-level on error undo, throw.
 
@@ -377,6 +378,119 @@ class Gallop.Http.Wire.ResponseParserTest:
         oP:Finish().
         Assert:IsTrue(oP:IsComplete).
         Assert:Equals(cBody, oP:Body:AsCharacter()).
+    end method.
+
+    /* ---- limits and hostile input ---- */
+
+    @Test.
+    method public void HugeKeepAliveNumbersAreIgnoredNotAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=99999999999, max=99999999999" + cCrLf +
+                     "Content-Length: 2" + cCrLf + cCrLf + "ok").
+        Assert:IsTrue(oP:IsComplete).
+        Assert:IsTrue(oP:KeepAliveTimeoutSeconds = ?).
+        Assert:IsTrue(oP:IsReusable).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ResponseTooLargeError").
+    method public void HeaderBlockOverTheLimitIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        oP:MaxHeaderSize = 100.
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "X-Pad: " + fill("a", 200) + cCrLf + cCrLf).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ResponseTooLargeError").
+    method public void EndlessHeaderBytesAreRefusedBeforeTheBlockEnds():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        oP:MaxHeaderSize = 100.
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "X-Pad: " + fill("a", 60)).
+        FeedText(oP, fill("a", 60)).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ResponseTooLargeError").
+    method public void ContentLengthOverTheBodyLimitIsRefusedUpFront():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        oP:MaxBodySize = 1000.
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 5000" + cCrLf + cCrLf).
+    end method.
+
+    @Test.
+    method public void AbsurdContentLengthDoesNotAllocateItUpFront():
+        define variable oP    as ResponseParser no-undo.
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 900000000000" + cCrLf + cCrLf + "some bytes").
+        Assert:IsFalse(oP:IsComplete).
+        Assert:IsTrue(ByteBuffer:AllocatedBytes - iBase < 20000000).
+    end method.
+
+    @Test.
+    method public void LargeContentLengthBodyIsGatheredInSegmentsAndRoundTrips():
+        define variable oP   as ResponseParser no-undo.
+        define variable cBody as character no-undo.
+        define variable i    as integer no-undo.
+        oP = new ResponseParser().
+        oP:PreallocLimit = 50.
+        oP:SegmentSize = 16.
+        do i = 1 to 40:
+            cBody = cBody + string(i, "99") + "-".
+        end.
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Content-Length: " + string(length(cBody)) + cCrLf + cCrLf).
+        do i = 1 to 40:
+            FeedText(oP, string(i, "99") + "-").
+        end.
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals(cBody, oP:Body:AsCharacter()).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ResponseTooLargeError").
+    method public void ChunkedBodyOverTheLimitIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        oP:MaxBodySize = 10.
+        FeedText(oP, ChunkedHead() + "6" + cCrLf + "abcdef" + cCrLf + "6" + cCrLf + "ghijkl" + cCrLf + "0" + cCrLf + cCrLf).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.ResponseTooLargeError").
+    method public void ReadUntilCloseBodyOverTheLimitIsAnError():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        oP:MaxBodySize = 10.
+        FeedText(oP, "HTTP/1.0 200 OK" + cCrLf + cCrLf + "0123456789abcdef").
+    end method.
+
+    @Test.
+    method public void TrailersThatChangeFramingOrPayloadAreNotMergedIntoHeaders():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, ChunkedHead() + "2" + cCrLf + "ok" + cCrLf + "0" + cCrLf +
+                     "Content-Encoding: gzip" + cCrLf + "Content-Length: 99" + cCrLf + "Set-Cookie: a=b" + cCrLf +
+                     "X-Checksum: abc" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:IsFalse(oP:Headers:Has("Content-Encoding")).
+        Assert:IsFalse(oP:Headers:Has("Content-Length")).
+        Assert:IsFalse(oP:Headers:Has("Set-Cookie")).
+        Assert:Equals("abc", oP:Headers:Get("X-Checksum")).
+        /* nothing is lost: every trailer is still available separately */
+        Assert:Equals("gzip", oP:Trailers:Get("Content-Encoding")).
+        Assert:Equals("a=b", oP:Trailers:Get("Set-Cookie")).
+        Assert:Equals("abc", oP:Trailers:Get("X-Checksum")).
+    end method.
+
+    @Test.
+    method public void ChunkedResponseThatAlsoHasContentLengthIsNotReusable():
+        define variable oP as ResponseParser no-undo.
+        oP = new ResponseParser().
+        FeedText(oP, "HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + "Content-Length: 2" + cCrLf + cCrLf +
+                     "2" + cCrLf + "ok" + cCrLf + "0" + cCrLf + cCrLf).
+        Assert:IsTrue(oP:IsComplete).
+        Assert:Equals("ok", oP:Body:AsCharacter()).
+        Assert:IsFalse(oP:IsReusable).
     end method.
 
     @Test(expected="Gallop.Http.Errors.ProtocolError").

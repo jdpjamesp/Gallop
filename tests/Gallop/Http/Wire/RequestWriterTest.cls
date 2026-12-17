@@ -3,6 +3,7 @@ using Gallop.Http.Body.MultipartBody.
 using Gallop.Http.Request.
 using Gallop.Http.RequestBuilder.
 using Gallop.Http.Wire.RequestWriter.
+using Gallop.Http.Url.
 
 block-level on error undo, throw.
 
@@ -75,6 +76,11 @@ class Gallop.Http.Wire.RequestWriterTest:
         Assert:IsTrue(Wire(RequestBuilder:Delete("http://h/x"):Build()) begins "DELETE /x HTTP/1.1").
         Assert:IsTrue(Wire(RequestBuilder:Head("http://h/x"):Build()) begins "HEAD /x HTTP/1.1").
         Assert:IsTrue(Wire(RequestBuilder:Options("http://h/x"):Build()) begins "OPTIONS /x HTTP/1.1").
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.InvalidRequestError").
+    method public void MethodWithASpaceOrLineBreakIsRefused():
+        RequestWriter:Write(new Request("GET / HTTP/1.1" + chr(13) + chr(10) + "X: y", Url:Parse("http://example.com/"))).
     end method.
 
     @Test(expected="Gallop.Http.Errors.InvalidRequestError").
