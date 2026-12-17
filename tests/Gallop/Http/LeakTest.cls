@@ -240,6 +240,16 @@ class Gallop.Http.LeakTest:
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/chunked/150000"):Build()).
             Assert:Equals(150000, integer(oResp:Body:Size)).
             oResp = oClient:Execute(RequestBuilder:Post(cBase + "/echo"):Body("x", "text/plain"):Build()).
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/redirect/4"):Build()).
+            oResp = oClient:Execute(RequestBuilder:Post(cBase + "/r/307?to=%2Fecho"):Body("d", "text/plain"):Build()).
+            oClient:MaxRedirects = 2.
+            do on error undo, leave:
+                oClient:Execute(RequestBuilder:Get(cBase + "/redirect-loop"):Build()).    /* gives up */
+                catch e2 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            oClient:MaxRedirects = 10.
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/drop-after"):Build()).   /* pooled conn dies */
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/client-port"):Build()).  /* retried fresh */
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/close-after"):Build()).  /* not pooled */

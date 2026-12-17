@@ -1,6 +1,7 @@
 /* A received HTTP response. Non-2xx statuses are ordinary responses, not errors. */
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.HeaderCollection.
+using Gallop.Http.Url.
 using Progress.Json.ObjectModel.JsonConstruct.
 using Progress.Json.ObjectModel.ObjectModelParser.
 
@@ -12,6 +13,11 @@ class Gallop.Http.Response:
     define public property ReasonPhrase as character        no-undo get. private set.
     define public property Headers      as HeaderCollection no-undo get. private set.
     define public property Body         as ByteBuffer       no-undo get. private set.
+
+    /* The URL that produced this response (the last one, after any redirects). */
+    define public property Url as Url no-undo
+        get.
+        set.
 
     define public property IsSuccess as logical no-undo
         get():

@@ -34,6 +34,82 @@ class Gallop.Http.Url:
                PathAndQuery = pcPathAndQuery.
     end constructor.
 
+    /* Same scheme, host and port (the browser notion of origin). */
+    method public logical IsSameOrigin(poOther as Url):
+        return Scheme = poOther:Scheme and Host = poOther:Host and Port = poOther:Port.
+    end method.
+
+    /* Resolve a reference (a redirect Location, say) against this URL, per RFC 3986 section 5. */
+    method public Url Resolve(pcRef as character):
+        define variable cRef      as character no-undo.
+        define variable iHash     as integer   no-undo.
+        define variable cBasePath as character no-undo.
+        define variable cPathQ    as character no-undo.
+        define variable iQ        as integer   no-undo.
+        define variable iFirst    as integer   no-undo.
+        define variable iColon    as integer   no-undo.
+
+        cRef = trim(pcRef).
+        iHash = index(cRef, "#").
+        if iHash > 0 then cRef = substring(cRef, 1, iHash - 1).
+        cRef = replace(cRef, " ", "%20").
+        if cRef = "" then return new Url(Scheme, Host, Port, PathAndQuery).
+
+        /* absolute: "scheme://..." where no "/", "?" appears before the colon */
+        iColon = index(cRef, "://").
+        if iColon > 1 then
+        do:
+            iFirst = minimum(
+                         (if index(cRef, "/") = 0 then 9999 else index(cRef, "/")),
+                         (if index(cRef, "?") = 0 then 9999 else index(cRef, "?"))).
+            if iColon < iFirst then return Url:Parse(cRef).
+        end.
+        if cRef begins "//" then return Url:Parse(Scheme + ":" + cRef).
+
+        iQ = index(PathAndQuery, "?").
+        cBasePath = (if iQ > 0 then substring(PathAndQuery, 1, iQ - 1) else PathAndQuery).
+
+        if cRef begins "/" then
+            cPathQ = cRef.
+        else if cRef begins "?" then
+            cPathQ = cBasePath + cRef.
+        else
+            cPathQ = substring(cBasePath, 1, r-index(cBasePath, "/")) + cRef.
+
+        iQ = index(cPathQ, "?").
+        if iQ > 0 then
+            cPathQ = RemoveDotSegments(substring(cPathQ, 1, iQ - 1)) + substring(cPathQ, iQ).
+        else
+            cPathQ = RemoveDotSegments(cPathQ).
+        return new Url(Scheme, Host, Port, cPathQ).
+    end method.
+
+    /* "/a/b/../c/./d" -> "/a/c/d" (RFC 3986 section 5.2.4) */
+    method private static character RemoveDotSegments(pcPath as character):
+        define variable cOut      as character no-undo.
+        define variable cSeg      as character no-undo.
+        define variable i         as integer   no-undo.
+        define variable iCount        as integer   no-undo.
+        define variable lTrailing as logical   no-undo.
+        iCount = num-entries(pcPath, "/").
+        do i = 2 to iCount:
+            cSeg = entry(i, pcPath, "/").
+            case cSeg:
+                when "." then
+                    lTrailing = (i = iCount).
+                when ".." then
+                do:
+                    cOut = substring(cOut, 1, max(r-index(cOut, "/") - 1, 0)).
+                    lTrailing = (i = iCount).
+                end.
+                otherwise
+                    cOut = cOut + "/" + cSeg.
+            end case.
+        end.
+        if cOut = "" then return "/".
+        return cOut + (if lTrailing then "/" else "").
+    end method.
+
     method public static Url Parse(pcUrl as character):
         define variable i          as integer   no-undo.
         define variable iSch       as integer   no-undo.

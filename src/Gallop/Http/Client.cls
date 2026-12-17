@@ -1,10 +1,12 @@
 /* Synchronous HTTP client with keep-alive connection reuse. */
+using Gallop.Http.Errors.TooManyRedirectsError.
 using Gallop.Http.Request.
 using Gallop.Http.Response.
 using Gallop.Http.Transport.ConnectionPool.
 using Gallop.Http.Transport.ISocketTransport.
 using Gallop.Http.Transport.ITransportFactory.
 using Gallop.Http.Transport.SocketTransportFactory.
+using Gallop.Http.Url.
 using Gallop.Http.Wire.RequestWriter.
 using Gallop.Http.Wire.ResponseParser.
 
@@ -19,6 +21,16 @@ class Gallop.Http.Client:
 
     /* Reuse connections between requests (HTTP/1.1 persistent connections). */
     define public property KeepAlive as logical no-undo initial true
+        get.
+        set.
+
+    /* Follow 301/302/303/307/308 responses that carry a Location header. */
+    define public property FollowRedirects as logical no-undo initial true
+        get.
+        set.
+
+    /* Redirects followed before giving up with TooManyRedirectsError. */
+    define public property MaxRedirects as integer no-undo initial 10
         get.
         set.
 
@@ -45,6 +57,60 @@ class Gallop.Http.Client:
     end method.
 
     method public Response Execute(poRequest as Request):
+        define variable oCurrent  as Request  no-undo.
+        define variable oResp     as Response no-undo.
+        define variable iFollowed as integer  no-undo.
+
+        oCurrent = poRequest.
+        do while true:
+            oResp = ExecuteOnce(oCurrent).
+            oResp:Url = oCurrent:Url.
+            if not FollowRedirects or not IsRedirect(oResp) then return oResp.
+            if iFollowed >= MaxRedirects then
+                undo, throw new TooManyRedirectsError(substitute("Gave up after &1 redirects (last: &2)",
+                                                                 iFollowed, oResp:Headers:Get("Location"))).
+            oCurrent = RedirectRequest(oCurrent, oResp).
+            iFollowed = iFollowed + 1.
+        end.
+    end method.
+
+    method private logical IsRedirect(poResp as Response):
+        return lookup(string(poResp:StatusCode), "301,302,303,307,308") > 0 and poResp:Headers:Has("Location").
+    end method.
+
+    /* The follow-up request: method/body per the status, credentials dropped if the origin changes. */
+    method private Request RedirectRequest(poFrom as Request, poResp as Response):
+        define variable oUrl      as Url        no-undo.
+        define variable cMethod   as character  no-undo.
+        define variable lKeepBody as logical    no-undo.
+        define variable lSameOrg  as logical    no-undo.
+        define variable oNew      as Request    no-undo.
+        define variable i         as integer    no-undo.
+        define variable cName     as character  no-undo.
+
+        oUrl     = poFrom:Url:Resolve(poResp:Headers:Get("Location")).
+        lSameOrg = poFrom:Url:IsSameOrigin(oUrl).
+        cMethod  = poFrom:Method.
+        lKeepBody = true.
+        case poResp:StatusCode:
+            when 303 then
+                if cMethod <> "HEAD" then assign cMethod = "GET" lKeepBody = false.
+            when 301 or when 302 then
+                if cMethod = "POST" then assign cMethod = "GET" lKeepBody = false.
+        end case.
+
+        oNew = new Request(cMethod, oUrl).
+        do i = 1 to poFrom:Headers:Count:
+            cName = poFrom:Headers:NameAt(i).
+            if not lKeepBody and lookup(cName, "Content-Type,Content-Length,Content-Encoding,Transfer-Encoding") > 0 then next.
+            if not lSameOrg and lookup(cName, "Authorization,Proxy-Authorization,Cookie,Host") > 0 then next.
+            oNew:Headers:Add(cName, poFrom:Headers:ValueAt(i)).
+        end.
+        if lKeepBody then oNew:Body = poFrom:Body.
+        return oNew.
+    end method.
+
+    method private Response ExecuteOnce(poRequest as Request):
         define variable oResp  as Response no-undo.
         define variable lRetry as logical  no-undo.
 

@@ -4,6 +4,7 @@ Usage: python tests/server/server.py [port]   (default 8765, binds 127.0.0.1 onl
 """
 import json
 import sys
+from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -50,12 +51,27 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = not keep
 
     def _body(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        return self.rfile.read(n) if n else b""
+        return self._request_body
+
+    def _redirect(self, code, location):
+        self._send(code, b"moved", extra={"Location": location}, send_body=self.command != "HEAD")
 
     def _route(self, send_body=True):
-        path = self.path.split("?", 1)[0]
-        if path == "/hello":
+        # always consume the request body, or it would corrupt the next request on a kept-alive connection
+        n = int(self.headers.get("Content-Length") or 0)
+        self._request_body = self.rfile.read(n) if n else b""
+        parts = urlsplit(self.path)
+        path = parts.path
+        if path.startswith("/r/"):
+            # /r/<status>?to=<location>  - respond with that status and Location
+            code = int(path.rsplit("/", 1)[1])
+            self._redirect(code, parse_qs(parts.query)["to"][0])
+        elif path.startswith("/redirect/"):
+            hops = int(path.rsplit("/", 1)[1])
+            self._redirect(302, "/redirect/%d" % (hops - 1) if hops > 0 else "/hello")
+        elif path == "/redirect-loop":
+            self._redirect(302, "/redirect-loop")
+        elif path == "/hello":
             self._send(200, b"hello", send_body=send_body)
         elif path == "/echo":
             body = self._body()

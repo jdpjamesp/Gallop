@@ -154,6 +154,54 @@ class Gallop.Http.ClientIntegrationTest:
         oClient:Close().
     end method.
 
+    @Test.
+    method public void FollowsARedirectChainOnOneConnection():
+        define variable oClient as Client   no-undo.
+        define variable oResp   as Response no-undo.
+        oClient = new Client().
+        oResp = oClient:Execute(RequestBuilder:Get(cBase + "/redirect/5"):Build()).
+        Assert:Equals(200, oResp:StatusCode).
+        Assert:Equals("hello", oResp:AsText()).
+        Assert:Equals("/hello", oResp:Url:PathAndQuery).
+        oClient:Close().
+    end method.
+
+    @Test.
+    method public void PostRedirectedWith302BecomesGet():
+        define variable oResp as Response   no-undo.
+        define variable oJson as JsonObject no-undo.
+        oResp = Send(RequestBuilder:Post(cBase + "/r/302?to=%2Fecho%3Fx%3D1"):Body("data", "text/plain")).
+        oJson = CAST(oResp:AsJson(), JsonObject).
+        Assert:Equals("GET", oJson:GetCharacter("method")).
+        Assert:Equals("/echo?x=1", oJson:GetCharacter("path")).
+        Assert:Equals(0, oJson:GetInteger("bodyLength")).
+    end method.
+
+    @Test.
+    method public void PostRedirectedWith307KeepsMethodAndBody():
+        define variable oJson as JsonObject no-undo.
+        oJson = CAST(Send(RequestBuilder:Post(cBase + "/r/307?to=%2Fecho"):Body("data", "text/plain")):AsJson(), JsonObject).
+        Assert:Equals("POST", oJson:GetCharacter("method")).
+        Assert:Equals("data", oJson:GetCharacter("body")).
+    end method.
+
+    @Test(expected="Gallop.Http.Errors.TooManyRedirectsError").
+    method public void RedirectLoopIsStopped():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        oClient:MaxRedirects = 4.
+        oClient:Execute(RequestBuilder:Get(cBase + "/redirect-loop"):Build()).
+    end method.
+
+    @Test.
+    method public void RedirectsCanBeDisabled():
+        define variable oClient as Client no-undo.
+        oClient = new Client().
+        oClient:FollowRedirects = false.
+        Assert:Equals(302, oClient:Execute(RequestBuilder:Get(cBase + "/redirect/3"):Build()):StatusCode).
+        oClient:Close().
+    end method.
+
     @Test(expected="Gallop.Http.Errors.ConnectError").
     method public void ConnectionRefusedIsAConnectError():
         /* port 1 is essentially never listening */
