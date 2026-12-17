@@ -17,19 +17,34 @@ class Gallop.Http.Wire.RequestWriter:
 
     /* plKeepAlive: leave the connection open (HTTP/1.1 default, so no Connection header is sent). */
     method public static ByteBuffer Write(poRequest as Request, plKeepAlive as logical):
+        define variable oHead as ByteBuffer no-undo.
+        define variable oOut  as ByteBuffer no-undo.
+        oHead = RequestWriter:WriteHead(poRequest, plKeepAlive).
+        if not valid-object(poRequest:Body) or poRequest:Body:Size = 0 then return oHead.
+        oOut = new ByteBuffer(oHead:Size + poRequest:Body:Size).
+        oOut:AppendBuffer(oHead).
+        oOut:AppendBuffer(poRequest:Body).
+        delete object oHead.
+        return oOut.
+    end method.
+
+    /* Request line and headers only (the body, inline or streamed, is sent separately). */
+    method public static ByteBuffer WriteHead(poRequest as Request, plKeepAlive as logical):
         define variable oHeaders as HeaderCollection no-undo.
         define variable cHead    as character        no-undo.
         define variable cCrLf    as character        no-undo.
         define variable i        as integer          no-undo.
         define variable lBody    as logical          no-undo.
         define variable oOut     as ByteBuffer       no-undo.
-        define variable mBody    as memptr           no-undo.
 
         cCrLf    = chr(13) + chr(10).
         oHeaders = poRequest:Headers.
-        lBody    = valid-object(poRequest:Body) and poRequest:Body:Size > 0.
+        lBody    = (valid-object(poRequest:Body) and poRequest:Body:Size > 0)
+                   or (valid-object(poRequest:BodySource) and poRequest:BodySource:ContentLength > 0).
 
-        cHead = poRequest:Method + " " + poRequest:Url:PathAndQuery + " HTTP/1.1" + cCrLf.
+        cHead = poRequest:Method + " "
+              + (if poRequest:AbsoluteForm then poRequest:Url:Scheme + "://" + poRequest:Url:HostHeader else "")
+              + poRequest:Url:PathAndQuery + " HTTP/1.1" + cCrLf.
         if not oHeaders:Has("Host") then
             cHead = cHead + "Host: " + poRequest:Url:HostHeader + cCrLf.
 
@@ -45,16 +60,15 @@ class Gallop.Http.Wire.RequestWriter:
             cHead = cHead + "Connection: close" + cCrLf.
 
         if lBody then
-            cHead = cHead + "Content-Length: " + string(poRequest:Body:Size) + cCrLf.
+            cHead = cHead + "Content-Length: "
+                  + string(if valid-object(poRequest:BodySource) then poRequest:BodySource:ContentLength else poRequest:Body:Size) + cCrLf.
         else if lookup(poRequest:Method, "POST,PUT,PATCH") > 0 then
             cHead = cHead + "Content-Length: 0" + cCrLf.
 
         cHead = cHead + cCrLf.
 
-        oOut = new ByteBuffer(length(cHead, "RAW") + (if lBody then poRequest:Body:Size else 0)).
+        oOut = new ByteBuffer(length(cHead, "RAW")).
         oOut:AppendLongchar(cHead, "utf-8").
-        if lBody then
-            oOut:AppendBuffer(poRequest:Body).
         return oOut.
     end method.
 

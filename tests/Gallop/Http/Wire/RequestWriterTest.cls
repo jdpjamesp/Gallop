@@ -1,4 +1,5 @@
 using OpenEdge.Core.Assert.
+using Gallop.Http.Body.MultipartBody.
 using Gallop.Http.Request.
 using Gallop.Http.RequestBuilder.
 using Gallop.Http.Wire.RequestWriter.
@@ -92,6 +93,28 @@ class Gallop.Http.Wire.RequestWriterTest:
         define variable cWire as character no-undo.
         cWire = RequestWriter:Write(RequestBuilder:Get("http://example.com/"):Build(), true):AsCharacter().
         Assert:IsFalse(index(cWire, "Connection:") > 0).
+    end method.
+
+    @Test.
+    method public void StreamedBodyHeadAnnouncesTheStreamLengthAndCarriesNoBody():
+        define variable oMp   as MultipartBody no-undo.
+        define variable oReq  as Request       no-undo.
+        define variable cHead as character     no-undo.
+        oMp = new MultipartBody().
+        oMp:AddField("a", "1").
+        oReq = RequestBuilder:Post("http://h/up"):Multipart(oMp):Build().
+        cHead = RequestWriter:WriteHead(oReq, true):AsCharacter().
+        Assert:IsTrue(index(cHead, "Content-Length: " + string(oMp:ContentLength) + cCrLf) > 0).
+        Assert:IsTrue(cHead matches "*" + cCrLf + cCrLf).
+        Assert:IsFalse(index(cHead, "Content-Disposition") > 0).
+    end method.
+
+    @Test.
+    method public void CallerHeadersAreSentVerbatimInOrderWithCasePreserved():
+        define variable cW as character no-undo.
+        cW = Wire(RequestBuilder:Get("http://h/"):Header("x-lower", "1"):Header("X-Mixed-CASE", "2"):Header("Accept", "text/plain"):Build()).
+        Assert:IsTrue(index(cW, cCrLf + "x-lower: 1" + cCrLf + "X-Mixed-CASE: 2" + cCrLf + "Accept: text/plain" + cCrLf) > 0).
+        Assert:IsFalse(index(cW, "Accept: */*") > 0).      /* the caller's Accept replaces the default */
     end method.
 
 end class.

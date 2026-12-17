@@ -1,5 +1,8 @@
 /* Synchronous HTTP client with keep-alive connection reuse. */
+using Gallop.Http.ByteBuffer.
 using Gallop.Http.Cookies.CookieJar.
+using Gallop.Http.Errors.ConnectError.
+using Gallop.Http.ProxyOptions.
 using Gallop.Http.Errors.TimeoutError.
 using Gallop.Http.Errors.TooManyRedirectsError.
 using Gallop.Http.HeaderCollection.
@@ -33,6 +36,9 @@ class Gallop.Http.Client:
     define public property ReadTimeout as integer no-undo initial 30
         get.
         set.
+
+    /* Forward proxy for http:// requests (see ProxyOptions; https cannot be proxied from OpenEdge sockets). */
+    define public property Proxy as ProxyOptions no-undo get. set.
 
     /* Idle-connection settings (MaxIdlePerHost, IdleTimeoutMs). */
     define public property Pool as ConnectionPool no-undo
@@ -131,6 +137,7 @@ class Gallop.Http.Client:
             oCopy:Headers:Add(poRequest:Headers:NameAt(i), poRequest:Headers:ValueAt(i)).
         end.
         oCopy:Body = poRequest:Body.
+        oCopy:BodySource = poRequest:BodySource.
         return oCopy.
     end method.
 
@@ -191,7 +198,7 @@ class Gallop.Http.Client:
             if not lSameOrg and lookup(cName, "Authorization,Proxy-Authorization,Cookie,Host") > 0 then next.
             oNew:Headers:Add(cName, poFrom:Headers:ValueAt(i)).
         end.
-        if lKeepBody then oNew:Body = poFrom:Body.
+        if lKeepBody then assign oNew:Body = poFrom:Body  oNew:BodySource = poFrom:BodySource.
         return oNew.
     end method.
 
@@ -209,14 +216,43 @@ class Gallop.Http.Client:
         define variable oResp  as Response no-undo.
         define variable lRetry as logical  no-undo.
 
-        oResp = Attempt(poRequest, pdtDeadline, output lRetry).
+        define variable oSend as Request no-undo.
+        oSend = ForProxy(poRequest).
+        oResp = Attempt(oSend, pdtDeadline, output lRetry).
         if lRetry then
         do:
             /* a pooled connection had died quietly: drop its idle siblings and go again, fresh */
-            Pool:CloseIdle(poRequest:Url:Host, poRequest:Url:Port, poRequest:Url:IsSecure).
-            oResp = Attempt(poRequest, pdtDeadline, output lRetry).
+            Pool:CloseIdle(HopHost(oSend), HopPort(oSend), HopSecure(oSend)).
+            oResp = Attempt(oSend, pdtDeadline, output lRetry).
         end.
         return oResp.
+    end method.
+
+    /* The request as it goes on the wire: through the proxy (absolute-form + Proxy-Authorization) when one applies. */
+    method private Request ForProxy(poRequest as Request):
+        define variable oCopy as Request no-undo.
+        define variable cAuth as character no-undo.
+        if not valid-object(Proxy) or not Proxy:AppliesTo(poRequest:Url:Host) then return poRequest.
+        if poRequest:Url:IsSecure then
+            undo, throw new ConnectError(substitute("Cannot reach &1 through the proxy &2:&3: OpenEdge sockets cannot tunnel TLS (CONNECT). Add the host to Proxy:NoProxy to connect directly.",
+                                                    poRequest:Url:Host, Proxy:Host, Proxy:Port)).
+        oCopy = CopyOf(poRequest).
+        oCopy:AbsoluteForm = true.
+        cAuth = Proxy:AuthorizationHeader().
+        if cAuth <> ? and not oCopy:Headers:Has("Proxy-Authorization") then oCopy:Headers:Set("Proxy-Authorization", cAuth).
+        return oCopy.
+    end method.
+
+    method private character HopHost(poRequest as Request):
+        return (if poRequest:AbsoluteForm then Proxy:Host else poRequest:Url:Host).
+    end method.
+
+    method private integer HopPort(poRequest as Request):
+        return (if poRequest:AbsoluteForm then Proxy:Port else poRequest:Url:Port).
+    end method.
+
+    method private logical HopSecure(poRequest as Request):
+        return (if poRequest:AbsoluteForm then false else poRequest:Url:IsSecure).
     end method.
 
     /* One try. plRetry is set (and ? returned) only when a reused connection of an idempotent request
@@ -235,7 +271,7 @@ class Gallop.Http.Client:
         plRetry = false.
         SecondsAllowed(pdtDeadline).            /* already out of time? */
         lKeep = KeepAlive and not WantsClose(poRequest).
-        oTransport = Pool:Acquire(poRequest:Url:Host, poRequest:Url:Port, poRequest:Url:IsSecure, output lReused).
+        oTransport = Pool:Acquire(HopHost(poRequest), HopPort(poRequest), HopSecure(poRequest), output lReused).
         lRetryable = lReused and IsIdempotent(poRequest:Method).
 
         /* Whatever happens below, the buffer is freed and the transport is pooled or closed. */
@@ -244,7 +280,7 @@ class Gallop.Http.Client:
             set-size(mBuf) = ReadBufferSize.
 
             do on error undo, throw:
-                oTransport:Write(RequestWriter:Write(poRequest, lKeep)).
+                SendRequest(oTransport, poRequest, lKeep).
                 catch e as Progress.Lang.Error:
                     if lRetryable then
                     do:
@@ -278,13 +314,38 @@ class Gallop.Http.Client:
             finally:
                 set-size(mBuf) = 0.
                 if lPoolIt then
-                    Pool:Release(poRequest:Url:Host, poRequest:Url:Port, poRequest:Url:IsSecure, oTransport, true).
+                    Pool:Release(HopHost(poRequest), HopPort(poRequest), HopSecure(poRequest), oTransport, true).
                 else
                     oTransport:Close().
             end finally.
         end.
 
         return new Response(oParser:StatusCode, oParser:ReasonPhrase, oParser:Headers, oParser:Body).
+    end method.
+
+    /* The request bytes: head plus inline body, or head followed by the streamed body in chunks. */
+    method private void SendRequest(poTransport as ISocketTransport, poRequest as Request, plKeep as logical):
+        define variable oChunk as ByteBuffer no-undo.
+        define variable iGot   as int64      no-undo.
+        if not valid-object(poRequest:BodySource) then
+        do:
+            poTransport:Write(RequestWriter:Write(poRequest, plKeep)).
+            return.
+        end.
+        poTransport:Write(RequestWriter:WriteHead(poRequest, plKeep)).
+        poRequest:BodySource:Reset().
+        oChunk = new ByteBuffer(ReadBufferSize).
+        do on error undo, throw:
+            repeat:
+                iGot = poRequest:BodySource:ReadChunk(oChunk, ReadBufferSize).
+                if iGot = 0 then leave.
+                poTransport:Write(oChunk).
+                oChunk:Clear().
+            end.
+            finally:
+                delete object oChunk.
+            end finally.
+        end.
     end method.
 
     method private logical WantsClose(poRequest as Request):

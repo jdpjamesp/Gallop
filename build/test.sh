@@ -29,6 +29,9 @@ tls 8447 --tls $T/expired.pem
 tls 8448 --tls $T/wronghost.pem
 tls 8449 --tls $T/selfsigned.pem
 tls 8450 --tls $T/server.pem --client-ca $T/ca.pem             # mutual TLS
+# forward proxies: open (8888) and requiring user:secret (8889)
+python tests/server/proxy.py 8888 & PIDS="$PIDS $!"
+python tests/server/proxy.py 8889 --auth user:secret & PIDS="$PIDS $!"
 export GALLOP_TLS_HOST=localhost
 export GALLOP_TLS_CLIENT_PEM="$(pwd -W)/tests/tls/out/client.pem"
 trap 'kill $PIDS 2>/dev/null' EXIT

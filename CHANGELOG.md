@@ -6,6 +6,9 @@ All notable changes to Gallop are documented here. Format follows
 ## [Unreleased]
 - Project scaffolding (phase 0).
 - Cookies: opt-in `Client.Cookies` (`CookieJar`: host-only/Domain/Path/Secure/Max-Age/Expires, capped) and `Client.DefaultHeaders`.
+- Bodies and auth: `Json`, `Form`, `Multipart` and `File` bodies (the last two stream from disk), `Basic`/`Bearer`,
+  `Query`; every request/response header is preserved. HTTP forward proxy for `http://` (`Client:Proxy`, auth, `NoProxy`);
+  `https://` cannot be tunnelled through a proxy from OpenEdge sockets. See `docs/BODIES-AND-AUTH.md`.
 - TLS (https): TLS 1.2/1.3 via OpenEdge sockets, SNI always sent, `Client:Tls` (`TlsOptions`), `ConnectTimeout`,
   client certificates, typed errors (`UntrustedCertificateError` naming the missing store file, `ExpiredCertificateError`,
   `HostnameMismatchError`, `TlsProtocolError`, `TlsConfigurationError`), `build/make-cert-store.sh` and `docs/TLS.md`.

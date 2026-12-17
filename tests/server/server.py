@@ -3,6 +3,7 @@
 Usage: python tests/server/server.py [port]   (default 8765, binds 127.0.0.1 only)
 """
 import argparse
+import hashlib
 import json
 import ssl
 import sys
@@ -90,6 +91,26 @@ class Handler(BaseHTTPRequestHandler):
             self._redirect(302, "/cookie/echo", extra_cookie=path.split("/cookie/set/", 1)[1] + "; Path=/")
         elif path == "/cookie/echo":
             self._send(200, (self.headers.get("Cookie") or "").encode(), send_body=send_body)
+        elif path == "/digest":
+            # length, SHA-256 and content type of whatever body was sent (for upload tests)
+            body = self._body()
+            info = {"length": len(body), "sha256": hashlib.sha256(body).hexdigest(),
+                    "contentType": self.headers.get("Content-Type"), "method": self.command,
+                    "contentLength": self.headers.get("Content-Length")}
+            self._send(200, json.dumps(info).encode(), "application/json", send_body=send_body)
+        elif path == "/dup-headers":
+            # repeated and oddly-cased response headers must all reach the caller
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.send_header("Set-Cookie", "a=1; Path=/")
+            self.send_header("Set-Cookie", "b=2; Path=/")
+            self.send_header("X-Multi", "one")
+            self.send_header("X-Multi", "two")
+            self.send_header("x-lower-case", "yes")
+            self.send_header("X-Empty", "")
+            self.end_headers()
+            self.wfile.write(b"ok")
+            self.close_connection = False
         elif path == "/tls-info":
             sock = self.request
             if isinstance(sock, ssl.SSLSocket):

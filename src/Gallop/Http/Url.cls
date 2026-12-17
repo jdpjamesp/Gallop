@@ -26,6 +26,11 @@ class Gallop.Http.Url:
             return cHost.
         end get.
 
+    /* A copy with an already-encoded name=value pair appended to the query string. */
+    method public Url WithQueryPair(pcEncodedPair as character):
+        return new Url(Scheme, Host, Port, PathAndQuery + (if index(PathAndQuery, "?") > 0 then "&" else "?") + pcEncodedPair).
+    end method.
+
     constructor private Url(pcScheme as character, pcHost as character, piPort as integer,
                             pcPathAndQuery as character):
         assign Scheme       = pcScheme

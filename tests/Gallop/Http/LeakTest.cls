@@ -3,8 +3,10 @@
    Each scenario runs in a helper method so everything it created is out of scope when we measure. */
 using OpenEdge.Core.Assert.
 using Gallop.Http.ByteBuffer.
+using Gallop.Http.Body.MultipartBody.
 using Gallop.Http.Client.
 using Gallop.Http.Cookies.CookieJar.
+using Gallop.Http.ProxyOptions.
 using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 using Gallop.Http.Support.Bytes.
@@ -364,6 +366,62 @@ class Gallop.Http.LeakTest:
         define variable iBase as int64 no-undo.
         iBase = ByteBuffer:AllocatedBytes.
         TlsWorkout().
+        AssertNoLeak(iBase).
+    end method.
+
+    /* ---- bodies, multipart streaming and proxies ---- */
+
+    method private void BodyProxyWorkout():
+        define variable oClient as Client         no-undo.
+        define variable oResp   as Response       no-undo.
+        define variable oMp     as MultipartBody  no-undo.
+        define variable i       as integer        no-undo.
+        define variable cPath   as character      no-undo.
+        cPath = session:temp-directory + "gallop-leak.bin".
+        output to value(cPath).
+        do i = 1 to 50:
+            put unformatted fill("x", 1000).
+        end.
+        output close.
+        do i = 1 to 8:
+            oClient = new Client().
+            oClient:ConnectTimeout = 500.
+            oMp = new MultipartBody().
+            oMp:AddField("a", "b").
+            oMp:AddFile("f", cPath).
+            oResp = oClient:Execute(RequestBuilder:Post(cBase + "/digest"):Multipart(oMp):Build()).
+            oResp = oClient:Execute(RequestBuilder:Put(cBase + "/digest"):File(cPath, "application/octet-stream"):Build()).
+            oClient:Proxy = new ProxyOptions("127.0.0.1", 8888).
+            oResp = oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()).
+            oClient:Proxy = new ProxyOptions("127.0.0.1", 1).               /* proxy down */
+            do on error undo, leave:
+                oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()).
+                catch e1 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            do on error undo, leave:
+                oClient:Execute(RequestBuilder:Get("https://localhost:8443/hello"):Build()).   /* refused: https via proxy */
+                catch e2 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+            oClient:Proxy = ?.
+            do on error undo, leave:                                         /* missing upload file */
+                oClient:Execute(RequestBuilder:Put(cBase + "/digest"):File(cPath + ".missing", "text/plain"):Build()).
+                catch e3 as Progress.Lang.Error:
+                    /* expected */
+                end catch.
+            end.
+        end.
+        os-delete value(cPath).
+    end method.
+
+    @Test.
+    method public void StreamedBodiesAndProxiesLeakNothing():
+        define variable iBase as int64 no-undo.
+        iBase = ByteBuffer:AllocatedBytes.
+        BodyProxyWorkout().
         AssertNoLeak(iBase).
     end method.
 

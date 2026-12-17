@@ -90,6 +90,25 @@ class Gallop.Http.ByteBuffer:
         put-bytes(pmTarget, piAt) = get-bytes(mBuf, 1, Size).
     end method.
 
+    /* Forget the contents but keep the allocation. */
+    method public void Clear():
+        Size = 0.
+    end method.
+
+    /* Append piLength bytes of poOther starting at 1-based piFrom (clamped to what exists). */
+    method public void AppendSlice(poOther as Gallop.Http.ByteBuffer, piFrom as int64, piLength as int64):
+        define variable iLen as int64 no-undo.
+        iLen = minimum(piLength, poOther:Size - piFrom + 1).
+        if iLen <= 0 then return.
+        Reserve(iLen).
+        poOther:CopySliceTo(mBuf, Size + 1, piFrom, iLen).
+        Size = Size + iLen.
+    end method.
+
+    method public void CopySliceTo(pmTarget as memptr, piAt as int64, piFrom as int64, piLength as int64):
+        put-bytes(pmTarget, piAt) = get-bytes(mBuf, piFrom, piLength).
+    end method.
+
     /* Append text encoded in pcCodepage. */
     method public void AppendLongchar(plcData as longchar, pcCodepage as character):
         define variable mEncoded as memptr no-undo.
