@@ -16,6 +16,16 @@ define variable iPass   as integer no-undo.
 define variable iFail   as integer no-undo.
 define variable cNames  as character extent no-undo.
 define variable iDays   as integer no-undo.
+define variable cDbId   as character no-undo.
+define variable cDbKey  as character no-undo.
+define variable cEva    as character no-undo.
+define variable lcXml   as longchar no-undo.
+define variable hDoc    as handle no-undo.
+define variable hRoot   as handle no-undo.
+define variable hNode   as handle no-undo.
+define variable iChild  as integer no-undo.
+define variable iStops  as integer no-undo.
+define variable dtNow   as datetime no-undo.
 
 oClient = new Client().
 oClient:DefaultHeaders:Add("User-Agent", "Gallop-live-smoke/0.1").
@@ -113,6 +123,79 @@ do on error undo, leave:
     end catch.
 end.
 run Report(cName, lOk, cDetail).
+
+/* ---------- Deutsche Bahn official API Marketplace: Timetables (needs your own free key) ----------
+   Set GALLOP_DB_CLIENT_ID and GALLOP_DB_API_KEY in the environment (never commit them). The key is sent only
+   to apis.deutschebahn.com and is never printed. Responses are XML. */
+cDbId  = os-getenv("GALLOP_DB_CLIENT_ID").
+cDbKey = os-getenv("GALLOP_DB_API_KEY").
+if cDbId = ? or cDbId = "" or cDbKey = ? or cDbKey = "" then
+    put unformatted "SKIP DB Timetables (set GALLOP_DB_CLIENT_ID and GALLOP_DB_API_KEY to run)" skip.
+else
+do:
+    cName = "DB station lookup 'Berlin Hbf'".
+    iT0 = etime.
+    do on error undo, leave:
+        oResp = oClient:Execute(RequestBuilder:Get("https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1/station/Berlin%20Hbf")
+                                    :Header("DB-Client-Id", cDbId):Header("DB-Api-Key", cDbKey):Header("Accept", "application/xml"):Build()).
+        if oResp:StatusCode <> 200 then
+            undo, throw new Progress.Lang.AppError(substitute("HTTP &1 &2 (check the key and that the application is subscribed to the Timetables API)", oResp:StatusCode, oResp:ReasonPhrase), 0).
+        lcXml = oResp:AsLongchar().
+        create x-document hDoc.
+        create x-noderef hRoot.
+        create x-noderef hNode.
+        hDoc:load("longchar", lcXml, false).
+        hDoc:get-document-element(hRoot).
+        cEva = ?.
+        do iChild = 1 to hRoot:num-children:
+            hRoot:get-child(hNode, iChild).
+            if hNode:subtype = "ELEMENT" and cEva = ? and hNode:get-attribute("name") begins "Berlin Hbf" then
+                cEva = hNode:get-attribute("eva").
+        end.
+        lOk = cEva <> ?.
+        cDetail = substitute("status &1 root=<&2> stations=&3 eva=&4 type=&5", oResp:StatusCode, hRoot:name, hRoot:num-children, cEva,
+                             oResp:Headers:Get("Content-Type")).
+        catch e12 as Progress.Lang.Error:
+            lOk = false. cDetail = e12:GetClass():TypeName + ": " + e12:GetMessage(1).
+        end catch.
+        finally:
+            if valid-handle(hNode) then delete object hNode.
+            if valid-handle(hRoot) then delete object hRoot.
+            if valid-handle(hDoc) then delete object hDoc.
+        end finally.
+    end.
+    run Report(cName, lOk, cDetail).
+
+    if cEva <> ? then
+    do:
+        cName = "DB planned timetable (today 12:00)".
+        iT0 = etime.
+        dtNow = now.
+        do on error undo, leave:
+            oResp = oClient:Execute(RequestBuilder:Get(substitute("https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1/plan/&1/&2/12",
+                                                                  cEva, string(year(today) mod 100, "99") + string(month(today), "99") + string(day(today), "99")))
+                                        :Header("DB-Client-Id", cDbId):Header("DB-Api-Key", cDbKey):Header("Accept", "application/xml"):Build()).
+            if oResp:StatusCode <> 200 then
+                undo, throw new Progress.Lang.AppError(substitute("HTTP &1 &2", oResp:StatusCode, oResp:ReasonPhrase), 0).
+            lcXml = oResp:AsLongchar().
+            create x-document hDoc.
+            create x-noderef hRoot.
+            hDoc:load("longchar", lcXml, false).
+            hDoc:get-document-element(hRoot).
+            iStops = hRoot:num-children.
+            lOk = hRoot:name = "timetable".
+            cDetail = substitute("status &1 root=<&2> stops=&3 bytes=&4 decoded=&5", oResp:StatusCode, hRoot:name, iStops, oResp:Body:Size, oResp:WasDecoded).
+            catch e13 as Progress.Lang.Error:
+                lOk = false. cDetail = e13:GetClass():TypeName + ": " + e13:GetMessage(1).
+            end catch.
+            finally:
+                if valid-handle(hRoot) then delete object hRoot.
+                if valid-handle(hDoc) then delete object hDoc.
+            end finally.
+        end.
+        run Report(cName, lOk, cDetail).
+    end.
+end.
 
 /* ---------- general behaviour against httpbin-style endpoints ---------- */
 cName = "httpbin gzip".
