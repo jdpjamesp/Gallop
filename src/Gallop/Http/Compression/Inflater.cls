@@ -41,38 +41,38 @@ class Gallop.Http.Compression.Inflater:
         get.
         set.
 
-    define private variable mIn        as memptr    no-undo.
-    define private variable mOut       as memptr    no-undo.
-    define private variable iInLen     as int64     no-undo.
-    define private variable oOut       as ByteBuffer no-undo.
-    define private variable iPos       as int64     no-undo.   /* next unread input byte (1-based) */
-    define private variable iOff       as integer   no-undo.   /* bits already used in that byte, 0-7 */
-    define private variable iOut       as int64     no-undo.   /* next free index in mOut */
-    define private variable iFlushNext as int64     no-undo.   /* first index of mOut not yet appended to oOut */
-    define private variable iMember    as int64     no-undo.   /* bytes flushed for the current member */
-    define private variable iCrc       as int64     no-undo.
-    define private variable iAdlerA    as int64     no-undo.
-    define private variable iAdlerB    as int64     no-undo.
-    define private variable lCrc       as logical   no-undo.
-    define private variable lAdler     as logical   no-undo.
-    define private variable lVerify    as logical   no-undo.   /* VerifyChecksum, within ChecksumLimit */
+    var private memptr mIn.
+    var private memptr mOut.
+    var private int64 iInLen.
+    var private ByteBuffer oOut.
+    var private int64 iPos.   /* next unread input byte (1-based) */
+    var private integer iOff.   /* bits already used in that byte, 0-7 */
+    var private int64 iOut.   /* next free index in mOut */
+    var private int64 iFlushNext.   /* first index of mOut not yet appended to oOut */
+    var private int64 iMember.   /* bytes flushed for the current member */
+    var private int64 iCrc.
+    var private int64 iAdlerA.
+    var private int64 iAdlerB.
+    var private logical lCrc.
+    var private logical lAdler.
+    var private logical lVerify.   /* VerifyChecksum, within ChecksumLimit */
 
-    define private variable aLenBase  as integer extent 29 no-undo.
-    define private variable aLenExtra as integer extent 29 no-undo.
-    define private variable aDstBase  as integer extent 30 no-undo.
-    define private variable aDstExtra as integer extent 30 no-undo.
-    define private variable aClOrder  as integer extent 19 no-undo.
-    define private variable aByte     as integer extent 64 no-undo.   /* aByte[n + 1] = n div 8 */
-    define private variable aBit      as integer extent 64 no-undo.   /* aBit[n + 1]  = n mod 8 */
-    define private variable aPow2     as integer extent 16 no-undo.   /* aPow2[n + 1] = 2^n */
-    define private variable aLens     as integer extent 340 no-undo.  /* code lengths: lit/len+dist, then code-length code at 321 */
-    define private variable aCnt      as integer extent 48 no-undo.    /* per set: codes of each length 0..15 */
-    define private variable aSorted   as integer extent 960 no-undo.   /* per set (320 each): symbols in canonical order */
-    define private variable aFastSym  as integer extent 2048 no-undo.  /* set 0 at 1..1024, set 1 at 1025..2048 */
-    define private variable aFastLen  as integer extent 2048 no-undo.
+    var private integer[29] aLenBase.
+    var private integer[29] aLenExtra.
+    var private integer[30] aDstBase.
+    var private integer[30] aDstExtra.
+    var private integer[19] aClOrder.
+    var private integer[64] aByte.   /* aByte[n + 1] = n div 8 */
+    var private integer[64] aBit.   /* aBit[n + 1]  = n mod 8 */
+    var private integer[16] aPow2.   /* aPow2[n + 1] = 2^n */
+    var private integer[340] aLens.  /* code lengths: lit/len+dist, then code-length code at 321 */
+    var private integer[48] aCnt.    /* per set: codes of each length 0..15 */
+    var private integer[960] aSorted.   /* per set (320 each): symbols in canonical order */
+    var private integer[2048] aFastSym.  /* set 0 at 1..1024, set 1 at 1025..2048 */
+    var private integer[2048] aFastLen.
 
     constructor public Inflater():
-        define variable i as integer no-undo.
+        var integer i.
         do i = 1 to 29:
             assign aLenBase[i]  = integer(entry(i, "3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258"))
                    aLenExtra[i] = integer(entry(i, "0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0")).
@@ -123,8 +123,8 @@ class Gallop.Http.Compression.Inflater:
     /* ---------------------------------------------------------------- framing */
 
     method private ByteBuffer InflateAs(poIn as ByteBuffer, pcKind as character):
-        define variable iInit as int64 no-undo.
-        define variable iHint as int64 no-undo.
+        var int64 iInit.
+        var int64 iHint.
         if poIn:Size = 0 then
             undo, throw new DecompressionError("No data to decompress").
         iInit = minimum(MaxOutput, poIn:Size * (if pcKind = "gzip" then 16 else 4) + 65536).
@@ -182,8 +182,8 @@ class Gallop.Http.Compression.Inflater:
     end method.
 
     method private logical LooksLikeZlib():
-        define variable iCmf as integer no-undo.
-        define variable iFlg as integer no-undo.
+        var integer iCmf.
+        var integer iFlg.
         if iInLen < 2 then return false.
         assign iCmf = get-byte(mIn, 1)
                iFlg = get-byte(mIn, 2).
@@ -191,10 +191,10 @@ class Gallop.Http.Compression.Inflater:
     end method.
 
     method private void ZlibStream():
-        define variable iCmf  as integer no-undo.
-        define variable iFlg  as integer no-undo.
-        define variable iNext as int64   no-undo.
-        define variable iWant as int64   no-undo.
+        var integer iCmf.
+        var integer iFlg.
+        var int64 iNext.
+        var int64 iWant.
         if iInLen < 6 then undo, throw new DecompressionError("zlib data is truncated").
         assign iCmf = get-byte(mIn, 1)
                iFlg = get-byte(mIn, 2).
@@ -215,12 +215,12 @@ class Gallop.Http.Compression.Inflater:
     end method.
 
     method private void GunzipMembers():
-        define variable iP       as int64   no-undo initial 1.
-        define variable iFlags   as integer no-undo.
-        define variable iXlen    as integer no-undo.
-        define variable iMembers as integer no-undo.
-        define variable i        as int64   no-undo.
-        define variable lZeros   as logical no-undo.
+        var int64 iP = 1.
+        var integer iFlags.
+        var integer iXlen.
+        var integer iMembers.
+        var int64 i.
+        var logical lZeros.
 
         do while iP <= iInLen:
             /* zero padding after the last member is tolerated */
@@ -267,7 +267,7 @@ class Gallop.Http.Compression.Inflater:
     end method.
 
     method private int64 SkipZeroTerminated(piFrom as int64):
-        define variable i as int64 no-undo.
+        var int64 i.
         do i = piFrom to iInLen:
             if get-byte(mIn, i) = 0 then return i + 1.
         end.
@@ -278,8 +278,8 @@ class Gallop.Http.Compression.Inflater:
 
     /* Inflate the deflate stream that starts at byte piStart; returns the byte after it. */
     method private int64 InflateStream(piStart as int64):
-        define variable iFinal as integer no-undo.
-        define variable iType  as integer no-undo.
+        var integer iFinal.
+        var integer iType.
         assign iPos = piStart  iOff = 0  iOut = 1  iFlushNext = 1.
         repeat:
             iFinal = Bits(1).
@@ -310,8 +310,8 @@ class Gallop.Http.Compression.Inflater:
 
     /* Read pn (0-13) bits; slow path for headers. */
     method private integer Bits(pn as integer):
-        define variable w as int64   no-undo.
-        define variable r as integer no-undo.
+        var int64 w.
+        var integer r.
         if pn = 0 then return 0.
         if iPos > iInLen then undo, throw new DecompressionError("Compressed data is truncated").
         w = get-int64(mIn, iPos).
@@ -324,9 +324,9 @@ class Gallop.Http.Compression.Inflater:
 
     /* Decode one symbol of a code set slowly (code-length alphabet). */
     method private integer SymbolSlow(piSet as integer):
-        define variable w    as int64   no-undo.
-        define variable iOf  as integer no-undo.
-        define variable iSym as integer no-undo.
+        var int64 w.
+        var integer iOf.
+        var integer iSym.
         if iPos > iInLen then undo, throw new DecompressionError("Compressed data is truncated").
         w = get-int64(mIn, iPos).
         iOf = iOff.
@@ -339,11 +339,11 @@ class Gallop.Http.Compression.Inflater:
 
     /* Canonical Huffman decode one bit at a time starting at bit piOff of pw; -1 if no code matches. */
     method private integer DecodeSlow(piSet as integer, pw as int64, input-output piOff as integer):
-        define variable iCode  as integer no-undo.
-        define variable iFirst as integer no-undo.
-        define variable iIndex as integer no-undo.
-        define variable iCount as integer no-undo.
-        define variable l      as integer no-undo.
+        var integer iCode.
+        var integer iFirst.
+        var integer iIndex.
+        var integer iCount.
+        var integer l.
         do l = 1 to 15:
             iCode  = iCode * 2 + get-bits(pw, piOff + l, 1).
             iCount = aCnt[piSet * 16 + l + 1].
@@ -360,18 +360,18 @@ class Gallop.Http.Compression.Inflater:
 
     /* Build decoding structures for the code whose lengths are aLens[piFirst .. piFirst + piCount - 1]. */
     method private void BuildCode(piSet as integer, piFirst as integer, piCount as integer, plFast as logical):
-        define variable aOffs  as integer extent 17 no-undo.
-        define variable aNext  as integer extent 17 no-undo.
-        define variable l      as integer no-undo.
-        define variable s      as integer no-undo.
-        define variable iLeft  as integer no-undo.
-        define variable iBase  as integer no-undo.
-        define variable iCode  as integer no-undo.
-        define variable iRev   as integer no-undo.
-        define variable iCc    as integer no-undo.
-        define variable iBit   as integer no-undo.
-        define variable k      as integer no-undo.
-        define variable iCodes as integer no-undo.
+        var integer[17] aOffs.
+        var integer[17] aNext.
+        var integer l.
+        var integer s.
+        var integer iLeft.
+        var integer iBase.
+        var integer iCode.
+        var integer iRev.
+        var integer iCc.
+        var integer iBit.
+        var integer k.
+        var integer iCodes.
 
         do l = 0 to 15:
             aCnt[piSet * 16 + l + 1] = 0.
@@ -434,7 +434,7 @@ class Gallop.Http.Compression.Inflater:
     end method.
 
     method private void FixedTables():
-        define variable i as integer no-undo.
+        var integer i.
         do i = 1 to 144:
             aLens[i] = 8.
         end.
@@ -455,14 +455,14 @@ class Gallop.Http.Compression.Inflater:
     end method.
 
     method private void DynamicTables():
-        define variable iLit   as integer no-undo.
-        define variable iDist  as integer no-undo.
-        define variable iCl    as integer no-undo.
-        define variable i      as integer no-undo.
-        define variable iTotal as integer no-undo.
-        define variable iSym   as integer no-undo.
-        define variable iRep   as integer no-undo.
-        define variable iVal   as integer no-undo.
+        var integer iLit.
+        var integer iDist.
+        var integer iCl.
+        var integer i.
+        var integer iTotal.
+        var integer iSym.
+        var integer iRep.
+        var integer iVal.
 
         assign iLit  = Bits(5) + 257
                iDist = Bits(5) + 1
@@ -507,9 +507,9 @@ class Gallop.Http.Compression.Inflater:
     end method.
 
     method private void StoredBlock():
-        define variable iLen   as integer no-undo.
-        define variable iNLen  as integer no-undo.
-        define variable iTake  as int64   no-undo.
+        var integer iLen.
+        var integer iNLen.
+        var int64 iTake.
         if iOff > 0 then assign iPos = iPos + 1  iOff = 0.
         if iPos + 3 > iInLen then undo, throw new DecompressionError("Compressed data is truncated").
         assign iLen  = get-unsigned-short(mIn, iPos)
@@ -527,19 +527,19 @@ class Gallop.Http.Compression.Inflater:
 
     /* The hot loop: decode literal/length and distance symbols of one block until end-of-block. */
     method private void Codes():
-        define variable w       as int64   no-undo.
-        define variable iPosL   as int64   no-undo.
-        define variable iOffL   as integer no-undo.
-        define variable iOutL   as int64   no-undo.
-        define variable iCode   as integer no-undo.
-        define variable iLen    as integer no-undo.
-        define variable iSym    as integer no-undo.
-        define variable iMatch  as integer no-undo.
-        define variable iDist   as integer no-undo.
-        define variable iExtra  as integer no-undo.
-        define variable iSrc    as int64   no-undo.
-        define variable iDone   as integer no-undo.
-        define variable iChunk  as integer no-undo.
+        var int64 w.
+        var int64 iPosL.
+        var integer iOffL.
+        var int64 iOutL.
+        var integer iCode.
+        var integer iLen.
+        var integer iSym.
+        var integer iMatch.
+        var integer iDist.
+        var integer iExtra.
+        var int64 iSrc.
+        var integer iDone.
+        var integer iChunk.
 
         assign iPosL = iPos  iOffL = iOff  iOutL = iOut.
         if iPosL > iInLen then undo, throw new DecompressionError("Compressed data is truncated").
@@ -631,7 +631,7 @@ class Gallop.Http.Compression.Inflater:
 
     /* Append everything produced so far to the result, check the cap, update checksums, keep 32 KB of history. */
     method private void Flush():
-        define variable iCount as int64 no-undo.
+        var int64 iCount.
         iCount = iOut - iFlushNext.
         if iCount > 0 then
         do:
@@ -651,9 +651,9 @@ class Gallop.Http.Compression.Inflater:
     end method.
 
     method private void AdlerUpdate(piFrom as int64, piTo as int64):
-        define variable i as int64 no-undo.
-        define variable a as int64 no-undo.
-        define variable b as int64 no-undo.
+        var int64 i.
+        var int64 a.
+        var int64 b.
         assign a = iAdlerA  b = iAdlerB.
         do i = piFrom to piTo:
             a = a + get-byte(mOut, i).

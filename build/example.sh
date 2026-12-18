@@ -7,4 +7,4 @@ DLC="${DLC:-C:/Progress/OpenEdge}"
 STORE="${GALLOP_LIVE_STORE:-$(pwd -W)/ablunit/live-store}"
 mkdir -p ablunit
 [ -d "$STORE" ] || bash build/make-cert-store.sh "$STORE" >/dev/null
-MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -T "$(pwd -W)/ablunit" -certstorepath "$STORE" -p build/ExampleRun.p -param "$1" -cpinternal utf-8 -cpstream utf-8
+MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -q -T "$(pwd -W)/ablunit" -certstorepath "$STORE" -p build/ExampleRun.p -param "$1" -cpinternal utf-8 -cpstream utf-8

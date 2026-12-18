@@ -9,8 +9,8 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientKeepAliveTest:
 
-    define private variable cCrLf as character   no-undo.
-    define private variable oNet  as FakeNetwork no-undo.
+    var private character cCrLf.
+    var private FakeNetwork oNet.
 
     @Setup.
     method public void Setup():
@@ -28,8 +28,8 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void SequentialRequestsShareOneConnection():
-        define variable oFake   as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oFake.
+        var Client oClient.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("one")).
         oFake:Enqueue(Ok("two")).
@@ -45,9 +45,9 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void ConnectionCloseResponseIsNotReused():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oF2     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var Client oClient.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Connection: close" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "a").
@@ -61,9 +61,9 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void KeepAliveDisabledSendsConnectionCloseAndNeverPools():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oF2     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var Client oClient.
         oF1 = oNet:Add(). oF2 = oNet:Add().
         oF1:Enqueue(Ok("a")).
         oF2:Enqueue(Ok("b")).
@@ -78,8 +78,8 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void RequestAskingForConnectionCloseIsNotPooled():
-        define variable oFake   as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oFake.
+        var Client oClient.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("a")).
         oClient = new Client(oNet).
@@ -89,9 +89,9 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void DifferentHostsUseDifferentConnections():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oF2     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var Client oClient.
         oF1 = oNet:Add(). oF2 = oNet:Add().
         oF1:Enqueue(Ok("a")).
         oF2:Enqueue(Ok("b")).
@@ -106,9 +106,9 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void StaleIdleConnectionIsRetriedOnAFreshOneForGet():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oF2     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var Client oClient.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Ok("first")).      /* then the server "closes" it: next read is EOF */
@@ -122,9 +122,9 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void ALocalRequestErrorDoesNotCloseHealthyPooledConnections():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
-        define variable lThrown as logical       no-undo.
+        var FakeTransport oF1.
+        var Client oClient.
+        var logical lThrown.
         oF1 = oNet:Add().
         oF1:Enqueue(Ok("first")).
         oF1:Enqueue(Ok("third")).
@@ -144,8 +144,8 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test(expected="Gallop.Http.Errors.ProtocolError").
     method public void StaleConnectionIsNotRetriedForPost():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oF1.
+        var Client oClient.
         oF1 = oNet:Add().
         oNet:Add():Enqueue(Ok("never used")).
         oF1:Enqueue(Ok("first")).
@@ -156,7 +156,7 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test(expected="Gallop.Http.Errors.ProtocolError").
     method public void FreshConnectionThatClosesImmediatelyIsNotRetried():
-        define variable oClient as Client no-undo.
+        var Client oClient.
         oNet:Add().      /* nothing queued: EOF straight away */
         oNet:Add():Enqueue(Ok("never used")).
         oClient = new Client(oNet).
@@ -165,8 +165,8 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void BrokenResponseClosesTheConnectionInsteadOfPoolingIt():
-        define variable oFake   as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oFake.
+        var Client oClient.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 50" + cCrLf + cCrLf + "short").
         oClient = new Client(oNet).
@@ -181,8 +181,8 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void DisposeClosesIdleConnections():
-        define variable oFake   as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oFake.
+        var Client oClient.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("a")).
         oClient = new Client(oNet).
@@ -195,9 +195,9 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void ConnectionIsNotReusedPastTheServersKeepAliveTimeout():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oF2     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var Client oClient.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=1" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "a").
@@ -212,8 +212,8 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void ConnectionWithAGenerousKeepAliveTimeoutIsReused():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oF1.
+        var Client oClient.
         oF1 = oNet:Add().
         oF1:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=60, max=100" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "a").
         oF1:Enqueue(Ok("b")).
@@ -225,8 +225,8 @@ class Gallop.Http.ClientKeepAliveTest:
 
     @Test.
     method public void KeepAliveMaxOfOneClosesInsteadOfPooling():
-        define variable oF1     as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oF1.
+        var Client oClient.
         oF1 = oNet:Add().
         oF1:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Keep-Alive: timeout=60, max=1" + cCrLf + "Content-Length: 1" + cCrLf + cCrLf + "a").
         oClient = new Client(oNet).

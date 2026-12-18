@@ -5,7 +5,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.Support.MemoryTraceWriter implements ITraceWriter:
 
-    define private variable cLines as longchar no-undo.
+    var private longchar cLines.
 
     define public property Count as integer no-undo get. private set.
 

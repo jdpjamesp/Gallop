@@ -19,25 +19,25 @@ class Gallop.Http.Wire.ResponseParser:
     &scoped-define st-chunk-end  7   /* expecting the CRLF after chunk data */
     &scoped-define st-trailer    8   /* reading trailer lines up to the blank line */
 
-    define private variable iState        as integer    no-undo initial {&st-head}.
-    define private variable iMatch        as integer    no-undo. /* progress through CRLFCRLF */
-    define private variable lHeadRequest  as logical    no-undo.
-    define private variable oHead         as ByteBuffer no-undo.
-    define private variable iExpected     as int64      no-undo.
-    define private variable cLine         as character  no-undo. /* current chunk/trailer line */
-    define private variable iChunkLeft    as int64      no-undo. /* bytes left in the current chunk */
-    define private variable iSizeVal      as int64      no-undo. /* chunk size being parsed */
-    define private variable iSizeDigits   as integer    no-undo.
-    define private variable iSizeMode     as integer    no-undo. /* 0 leading, 1 digits, 2 trailing space, 3 extension */
-    define private variable iSizeLen      as integer    no-undo. /* bytes in the size line so far */
+    var private integer iState = {&st-head}.
+    var private integer iMatch. /* progress through CRLFCRLF */
+    var private logical lHeadRequest.
+    var private ByteBuffer oHead.
+    var private int64 iExpected.
+    var private character cLine. /* current chunk/trailer line */
+    var private int64 iChunkLeft. /* bytes left in the current chunk */
+    var private int64 iSizeVal. /* chunk size being parsed */
+    var private integer iSizeDigits.
+    var private integer iSizeMode. /* 0 leading, 1 digits, 2 trailing space, 3 extension */
+    var private integer iSizeLen. /* bytes in the size line so far */
     /* Fast path: servers repeat the same size line, so the last "<end of chunk>CRLF<size line>CRLF" bytes are remembered
        and matched with one compare instead of a byte walk. Any difference falls back to the byte parser. */
-    define private variable cLastSep      as character  no-undo.
-    define private variable iLastSepLen   as integer    no-undo.
-    define private variable iLastVal      as int64      no-undo.
-    define private variable iSepStart     as int64      no-undo initial ?.
-    define private variable iLineStart    as int64      no-undo initial ?.
-    define private variable lKeepAlive    as logical    no-undo. /* peer allows connection reuse */
+    var private character cLastSep.
+    var private integer iLastSepLen.
+    var private int64 iLastVal.
+    var private int64 iSepStart = ?.
+    var private int64 iLineStart = ?.
+    var private logical lKeepAlive. /* peer allows connection reuse */
 
     define public property StatusCode   as integer          no-undo get. private set.
     define public property ReasonPhrase as character        no-undo get. private set.
@@ -72,10 +72,10 @@ class Gallop.Http.Wire.ResponseParser:
     define public property PreallocLimit as int64 no-undo initial 268435456 get. set.
     /* Chunked trailers, all of them. Those that are safe also appear in Headers (see AddTrailer). */
     define public property Trailers as HeaderCollection no-undo get. private set.
-    define private variable iBodyTotal as int64 no-undo.
-    define private variable lSegLen    as logical no-undo.   /* sized body gathered in segments (very large Content-Length) */
-    define private variable oCur  as ByteBuffer          no-undo.
-    define private variable oSegs as List<ByteBuffer>    no-undo.
+    var private int64 iBodyTotal.
+    var private logical lSegLen.   /* sized body gathered in segments (very large Content-Length) */
+    var private ByteBuffer oCur.
+    var private List<ByteBuffer> oSegs.
 
     define public property IsComplete as logical no-undo
         get():
@@ -101,9 +101,9 @@ class Gallop.Http.Wire.ResponseParser:
 
     /* Consume piLength bytes of pmData (from byte 1). */
     method public void Feed(pmData as memptr, piLength as int64):
-        define variable j    as int64   no-undo.
-        define variable iB   as integer no-undo.
-        define variable iPos as int64   no-undo initial 1. /* start of bytes not yet in oHead */
+        var int64 j.
+        var integer iB.
+        var int64 iPos = 1. /* start of bytes not yet in oHead */
 
         if iState = {&st-done} then
         do:
@@ -183,10 +183,10 @@ class Gallop.Http.Wire.ResponseParser:
 
     /* The body is complete: join the segments into one exactly sized buffer, releasing each as soon as it is copied. */
     method private void Assemble():
-        define variable oAll   as ByteBuffer no-undo.
-        define variable oSeg   as ByteBuffer no-undo.
-        define variable iTotal as int64      no-undo.
-        define variable i      as integer    no-undo.
+        var ByteBuffer oAll.
+        var ByteBuffer oSeg.
+        var int64 iTotal.
+        var integer i.
         if not valid-object(oSegs) then return.
         do on error undo, throw:
             do i = 1 to oSegs:Count:
@@ -211,8 +211,8 @@ class Gallop.Http.Wire.ResponseParser:
 
     /* Free any collected segments (error paths and the destructor). */
     method private void DiscardSegments():
-        define variable i    as integer    no-undo.
-        define variable oSeg as ByteBuffer no-undo.
+        var integer i.
+        var ByteBuffer oSeg.
         if valid-object(oSegs) then
         do i = 1 to oSegs:Count:
             oSeg = oSegs:Get(i).
@@ -226,7 +226,7 @@ class Gallop.Http.Wire.ResponseParser:
     end method.
 
     method private void FeedBody(pmData as memptr, piOffset as int64, piLength as int64):
-        define variable iTake as int64 no-undo.
+        var int64 iTake.
         if iState = {&st-len} then
         do:
             iTake = minimum(piLength, iExpected - BodyBytes()).
@@ -249,11 +249,11 @@ class Gallop.Http.Wire.ResponseParser:
 
     /* Chunk data is bulk-copied; only the size/trailer lines are scanned byte by byte. */
     method private void FeedChunked(pmData as memptr, piOffset as int64, piLength as int64):
-        define variable iPos  as int64   no-undo.
-        define variable iEnd  as int64   no-undo.
-        define variable iTake as int64   no-undo.
-        define variable iB    as integer no-undo.
-        define variable iDig  as integer no-undo.
+        var int64 iPos.
+        var int64 iEnd.
+        var int64 iTake.
+        var integer iB.
+        var integer iDig.
         iPos = piOffset.
         iEnd = piOffset + piLength - 1.
         assign iSepStart = ?  iLineStart = ?.
@@ -367,9 +367,9 @@ class Gallop.Http.Wire.ResponseParser:
        would change framing, routing, auth or payload handling. All trailers stay available in Trailers; only the safe
        ones are also added to Headers. */
     method private void AddTrailer(pcLine as character):
-        define variable iColon as integer   no-undo.
-        define variable cName  as character no-undo.
-        define variable cValue as character no-undo.
+        var integer iColon.
+        var character cName.
+        var character cValue.
         iColon = index(pcLine, ":").
         if iColon < 2 then
             undo, throw new ProtocolError(substitute("Malformed header line: &1", pcLine)).
@@ -383,7 +383,7 @@ class Gallop.Http.Wire.ResponseParser:
     end method.
 
     method private void AddHeaderLine(pcLine as character):
-        define variable iColon as integer no-undo.
+        var integer iColon.
         iColon = index(pcLine, ":").
         if iColon < 2 then
             undo, throw new ProtocolError(substitute("Malformed header line: &1", pcLine)).
@@ -392,14 +392,14 @@ class Gallop.Http.Wire.ResponseParser:
 
     /* oHead holds one complete header block ending in CRLFCRLF. */
     method private void ParseHead():
-        define variable cHead   as character no-undo.
-        define variable cHeadLine   as character no-undo.
-        define variable iPos    as integer   no-undo initial 1.
-        define variable iEol    as integer   no-undo.
-        define variable cLen    as character no-undo.
-        define variable cCoding as character no-undo.
-        define variable lFirst  as logical   no-undo initial true.
-        define variable cPending as character no-undo.   /* header line waiting to see if the next one continues it */
+        var character cHead.
+        var character cHeadLine.
+        var integer iPos = 1.
+        var integer iEol.
+        var character cLen.
+        var character cCoding.
+        var logical lFirst = true.
+        var character cPending.   /* header line waiting to see if the next one continues it */
 
         cHead = string(oHead:AsLongchar("iso8859-1")).
         oHead = new ByteBuffer(1024).
@@ -488,8 +488,8 @@ class Gallop.Http.Wire.ResponseParser:
     /* Some proxies repeat Content-Length ("5, 5" or two lines). Identical values are one value (RFC 9110 8.6);
        differing ones are a framing attack or bug. */
     method private character SingleContentLength(pcValue as character):
-        define variable cFirst as character no-undo.
-        define variable i      as integer   no-undo.
+        var character cFirst.
+        var integer i.
         if index(pcValue, ",") = 0 then return pcValue.
         cFirst = trim(entry(1, pcValue)).
         do i = 2 to num-entries(pcValue):
@@ -501,9 +501,9 @@ class Gallop.Http.Wire.ResponseParser:
 
     /* "Keep-Alive: timeout=5, max=100": remember the timeout; max=1 (or 0) means the peer closes after this response. */
     method private void ReadKeepAliveHint():
-        define variable cHint as character no-undo.
-        define variable i     as integer   no-undo.
-        define variable cPart as character no-undo.
+        var character cHint.
+        var integer i.
+        var character cPart.
         cHint = Headers:Get("Keep-Alive").
         if cHint = ? then return.
         do i = 1 to num-entries(cHint):
@@ -519,7 +519,7 @@ class Gallop.Http.Wire.ResponseParser:
 
     /* HTTP/1.1 is persistent unless "Connection: close"; HTTP/1.0 only with "Connection: keep-alive". */
     method private logical KeepAliveAllowed():
-        define variable cConn as character no-undo.
+        var character cConn.
         if StatusCode = 101 then return false.
         cConn = Headers:Get("Connection").
         cConn = (if cConn = ? then "" else replace(lc(cConn), " ", "")).
@@ -529,9 +529,9 @@ class Gallop.Http.Wire.ResponseParser:
     end method.
 
     method private void ParseStatusLine(pcLine as character):
-        define variable iSp1 as integer   no-undo.
-        define variable iSp2 as integer   no-undo.
-        define variable cCode as character no-undo.
+        var integer iSp1.
+        var integer iSp2.
+        var character cCode.
 
         iSp1 = index(pcLine, " ").
         if not pcLine begins "HTTP/" or iSp1 = 0 then

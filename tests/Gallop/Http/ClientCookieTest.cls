@@ -9,9 +9,9 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientCookieTest:
 
-    define private variable cCrLf   as character   no-undo.
-    define private variable oNet    as FakeNetwork no-undo.
-    define private variable oClient as Client      no-undo.
+    var private character cCrLf.
+    var private FakeNetwork oNet.
+    var private Client oClient.
 
     @Setup.
     method public void Setup():
@@ -29,8 +29,8 @@ class Gallop.Http.ClientCookieTest:
     end method.
 
     method private integer CountOf(pcHaystack as character, pcNeedle as character):
-        define variable iPos   as integer no-undo.
-        define variable iCount as integer no-undo.
+        var integer iPos.
+        var integer iCount.
         iPos = index(pcHaystack, pcNeedle).
         do while iPos > 0:
             iCount = iCount + 1.
@@ -41,7 +41,7 @@ class Gallop.Http.ClientCookieTest:
 
     @Test.
     method public void CookiesAreNotKeptUnlessAJarIsConfigured():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("Set-Cookie: sid=1" + cCrLf)).
         oFake:Enqueue(Ok("")).
@@ -52,7 +52,7 @@ class Gallop.Http.ClientCookieTest:
 
     @Test.
     method public void JarCookieIsSentOnLaterRequests():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("Set-Cookie: sid=abc; Path=/" + cCrLf + "Set-Cookie: theme=dark" + cCrLf)).
         oFake:Enqueue(Ok("")).
@@ -65,7 +65,7 @@ class Gallop.Http.ClientCookieTest:
 
     @Test.
     method public void CookieSetByARedirectIsSentOnTheNextHop():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 302 Found" + cCrLf + "Location: /home" + cCrLf + "Set-Cookie: session=xyz; Path=/" + cCrLf +
                       "Content-Length: 0" + cCrLf + cCrLf).
@@ -77,8 +77,8 @@ class Gallop.Http.ClientCookieTest:
 
     @Test.
     method public void CookiesAreNotSentToOtherHosts():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Ok("Set-Cookie: sid=1" + cCrLf)).
@@ -91,7 +91,7 @@ class Gallop.Http.ClientCookieTest:
 
     @Test.
     method public void ACookieHeaderSetByTheCallerIsLeftAlone():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("Set-Cookie: sid=1" + cCrLf)).
         oFake:Enqueue(Ok("")).
@@ -104,8 +104,8 @@ class Gallop.Http.ClientCookieTest:
 
     @Test.
     method public void TheCallersRequestIsNotModifiedByTheJar():
-        define variable oFake as FakeTransport no-undo.
-        define variable oReq  as Gallop.Http.Request no-undo.
+        var FakeTransport oFake.
+        var Gallop.Http.Request oReq.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("Set-Cookie: sid=1" + cCrLf)).
         oFake:Enqueue(Ok("")).
@@ -118,7 +118,7 @@ class Gallop.Http.ClientCookieTest:
 
     @Test.
     method public void DefaultHeadersAreAddedUnlessTheRequestSetsThem():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("")).
         oFake:Enqueue(Ok("")).
@@ -133,8 +133,8 @@ class Gallop.Http.ClientCookieTest:
 
     @Test.
     method public void DefaultAuthorizationIsNotLeakedToAnotherOriginByARedirect():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue("HTTP/1.1 302 Found" + cCrLf + "Location: http://elsewhere.org/" + cCrLf + "Content-Length: 0" + cCrLf + cCrLf).

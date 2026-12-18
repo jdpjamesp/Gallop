@@ -9,4 +9,4 @@ STORE="${GALLOP_LIVE_STORE:-$(pwd -W)/ablunit/live-store}"
 SCRATCH="$(pwd -W)/ablunit"
 mkdir -p ablunit
 [ -d "$STORE" ] || bash build/make-cert-store.sh "$STORE" >/dev/null
-MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -T "$SCRATCH" -certstorepath "$STORE" -p tests/live/Live.p -cpinternal utf-8 -cpstream utf-8
+MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -q -T "$SCRATCH" -certstorepath "$STORE" -p tests/live/Live.p -cpinternal utf-8 -cpstream utf-8

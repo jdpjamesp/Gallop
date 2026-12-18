@@ -16,7 +16,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.Tls.TlsIntegrationTest:
 
-    define private variable cHost as character no-undo.
+    var private character cHost.
 
     constructor public TlsIntegrationTest():
         cHost = os-getenv("GALLOP_TLS_HOST").
@@ -24,7 +24,7 @@ class Gallop.Http.Tls.TlsIntegrationTest:
     end constructor.
 
     method private JsonObject Info(piPort as integer, poClient as Client):
-        define variable oResp as Response no-undo.
+        var Response oResp.
         oResp = poClient:Execute(RequestBuilder:Get(substitute("https://&1:&2/tls-info", cHost, piPort)):Build()).
         Assert:Equals(200, oResp:StatusCode).
         return cast(oResp:AsJson(), JsonObject).
@@ -32,7 +32,7 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void HttpsGetWorksAndSendsSni():
-        define variable oJson as JsonObject no-undo.
+        var JsonObject oJson.
         oJson = Info(8443, new Client()).
         Assert:IsTrue(oJson:GetLogical("tls")).
         Assert:Equals(cHost, oJson:GetCharacter("sni")).
@@ -40,16 +40,14 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void Tls13CanBeForced():
-        define variable oClient as Client no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
         oClient:Tls:Protocols = "TLSv1.3".
         Assert:Equals("TLSv1.3", Info(8443, oClient):GetCharacter("version")).
     end method.
 
     @Test.
     method public void Tls12CanBeForced():
-        define variable oClient as Client no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
         oClient:Tls:Protocols = "TLSv1.2".
         Assert:Equals("TLSv1.2", Info(8443, oClient):GetCharacter("version")).
     end method.
@@ -66,8 +64,7 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void KeepAliveReusesTheTlsConnection():
-        define variable oClient as Client no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
         Info(8443, oClient).
         Info(8443, oClient).
         Assert:Equals(1, oClient:Pool:IdleCount).
@@ -75,9 +72,8 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void LegacyOnlyServerGivesATypedProtocolError():
-        define variable lCaught as logical no-undo.
-        define variable oClient as Client  no-undo.
-        oClient = new Client().
+        var logical lCaught.
+        var Client oClient = new Client().
         Info(8446, oClient).
         catch e as TlsProtocolError:
             lCaught = true.
@@ -90,7 +86,7 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void ExpiredCertificateGivesATypedError():
-        define variable lCaught as logical no-undo.
+        var logical lCaught.
         Info(8447, new Client()).
         catch e as ExpiredCertificateError:
             lCaught = true.
@@ -102,7 +98,7 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void WrongHostCertificateGivesATypedError():
-        define variable lCaught as logical no-undo.
+        var logical lCaught.
         Info(8448, new Client()).
         catch e as HostnameMismatchError:
             lCaught = true.
@@ -114,15 +110,14 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void WrongHostCanBeAcceptedByDisablingHostVerification():
-        define variable oClient as Client no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
         oClient:Tls:VerifyHost = false.
         Assert:IsTrue(Info(8448, oClient):GetLogical("tls")).
     end method.
 
     @Test.
     method public void SelfSignedCertificateIsUntrustedAndNamesTheMissingFile():
-        define variable lCaught as logical no-undo.
+        var logical lCaught.
         Info(8449, new Client()).
         catch e as UntrustedCertificateError:
             lCaught = true.
@@ -136,8 +131,8 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void PlainHttpPortOnHttpsGivesAProtocolError():
-        define variable lCaught as logical no-undo.
-        define variable cBase   as character no-undo.
+        var logical lCaught.
+        var character cBase.
         cBase = os-getenv("GALLOP_TEST_SERVER").
         if cBase = ? or cBase = "" then cBase = "http://127.0.0.1:8765".
         new Client():Execute(RequestBuilder:Get(replace(cBase, "http://", "https://") + "/hello"):Build()).
@@ -151,9 +146,8 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void ClientCertificateIsPresentedToAMutualTlsServer():
-        define variable oClient as Client no-undo.
-        define variable oJson   as JsonObject no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var JsonObject oJson.
         oClient:Tls:ClientCertificate = os-getenv("GALLOP_TLS_CLIENT_PEM").
         oClient:Tls:ClientCertificatePassword = "gallop-test".
         oJson = Info(8450, oClient).
@@ -162,9 +156,8 @@ class Gallop.Http.Tls.TlsIntegrationTest:
 
     @Test.
     method public void MutualTlsServerRejectsAClientWithoutACertificate():
-        define variable cMsg as character no-undo.
-        define variable oClient as Client no-undo.
-        oClient = new Client().
+        var character cMsg.
+        var Client oClient = new Client().
         oClient:Tls:ReuseSession = false.
         Info(8450, oClient).
         catch e as Progress.Lang.Error:

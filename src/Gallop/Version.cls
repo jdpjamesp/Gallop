@@ -3,7 +3,7 @@ block-level on error undo, throw.
 
 class Gallop.Version:
 
-    define public static property Current as character no-undo initial "0.1.1"
+    define public static property Current as character no-undo initial "0.1.2"
         get.
         private set.
 

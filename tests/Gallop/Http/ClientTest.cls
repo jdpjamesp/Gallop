@@ -8,7 +8,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientTest:
 
-    define private variable cCrLf as character no-undo.
+    var private character cCrLf.
 
     constructor public ClientTest():
         cCrLf = chr(13) + chr(10).
@@ -16,10 +16,9 @@ class Gallop.Http.ClientTest:
 
     @Test.
     method public void GetSendsRequestAndReturnsParsedResponse():
-        define variable oFake   as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
-        define variable oResp   as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Client oClient.
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Type: text/plain" + cCrLf +
                       "Content-Length: 5" + cCrLf + cCrLf + "hello").
         oClient = new Client(oFake).
@@ -37,9 +36,8 @@ class Gallop.Http.ClientTest:
 
     @Test.
     method public void ReassemblesResponseSplitAcrossReads():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 200 OK" + chr(13)).
         oFake:Enqueue(chr(10) + "Content-Len").
         oFake:Enqueue("gth: 10" + cCrLf + cCrLf + "01234").
@@ -50,9 +48,8 @@ class Gallop.Http.ClientTest:
 
     @Test.
     method public void ClosesTransportAfterSuccess():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 204 No Content" + cCrLf + cCrLf).
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
         Assert:IsFalse(oFake:IsOpen).
@@ -61,9 +58,8 @@ class Gallop.Http.ClientTest:
 
     @Test.
     method public void ReadsUntilCloseWhenNoContentLength():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.0 200 OK" + cCrLf + cCrLf + "abc").
         oFake:Enqueue("def").
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
@@ -72,9 +68,8 @@ class Gallop.Http.ClientTest:
 
     @Test.
     method public void HeadRequestDoesNotWaitForBody():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 99999" + cCrLf + cCrLf).
         oResp = new Client(oFake):Execute(RequestBuilder:Head("http://example.com/"):Build()).
         Assert:Equals(200, oResp:StatusCode).
@@ -83,9 +78,8 @@ class Gallop.Http.ClientTest:
 
     @Test.
     method public void ErrorStatusIsAResponseNotAnException():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 500 Internal Server Error" + cCrLf + "Content-Length: 4" + cCrLf + cCrLf + "boom").
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
         Assert:Equals(500, oResp:StatusCode).
@@ -95,17 +89,15 @@ class Gallop.Http.ClientTest:
 
     @Test(expected="Gallop.Http.Errors.ProtocolError").
     method public void TruncatedBodyRaisesProtocolError():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 50" + cCrLf + cCrLf + "only a bit").
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
     end method.
 
     @Test.
     method public void TransportIsClosedEvenWhenTheResponseIsBroken():
-        define variable oFake as FakeTransport no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
         oFake:Enqueue("garbage" + cCrLf + cCrLf).
         do on error undo, leave:
             new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
@@ -118,9 +110,8 @@ class Gallop.Http.ClientTest:
 
     @Test.
     method public void PostBodyReachesTheWire():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 201 Created" + cCrLf + "Content-Length: 0" + cCrLf + cCrLf).
         oResp = new Client(oFake):Execute(RequestBuilder:Post("http://example.com/items")
                                       :Body('~{"a":1~}', "application/json"):Build()).
@@ -130,9 +121,8 @@ class Gallop.Http.ClientTest:
 
     @Test.
     method public void DecodesChunkedResponseSplitAcrossReads():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf + "5" + cCrLf + "he").
         oFake:Enqueue("llo" + cCrLf + "6" + cCrLf + " wor").
         oFake:Enqueue("ld" + cCrLf + "0" + cCrLf + cCrLf).

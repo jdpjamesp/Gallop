@@ -12,9 +12,9 @@ class Gallop.Http.Tls.TlsErrorFactory:
 
     /* Text after "for " up to " in ": the issuer file; remainder (minus trailing "(nnnn)"): the store. */
     method private static void ParseIssuer(pcText as character, output pcFile as character, output pcStore as character):
-        define variable iFor as integer no-undo.
-        define variable iIn as integer no-undo.
-        define variable iEnd as integer no-undo.
+        var integer iFor.
+        var integer iIn.
+        var integer iEnd.
         pcFile = "".
         pcStore = "".
         iFor = index(pcText, ": for ").
@@ -28,11 +28,11 @@ class Gallop.Http.Tls.TlsErrorFactory:
     end method.
 
     method public static TlsError From(pcHost as character, piPort as integer, pcOeMessage as character):
-        define variable cLow as character no-undo.
-        define variable cTarget as character no-undo.
-        define variable cFile as character no-undo.
-        define variable cStore as character no-undo.
-        define variable iPos as integer no-undo.
+        var character cLow.
+        var character cTarget.
+        var character cFile.
+        var character cStore.
+        var integer iPos.
 
         cLow = lower(pcOeMessage).
         cTarget = substitute("&1:&2", pcHost, piPort).

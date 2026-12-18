@@ -11,7 +11,7 @@ n=sys.argv[1]
 srv=subprocess.Popen([sys.executable,"tests/server/server.py","8765"])
 time.sleep(1)
 env=dict(os.environ)
-p=subprocess.Popen(["C:/Progress/OpenEdge/bin/_progres","-b","-p","bench/LeakStress.p","-T",tempfile.gettempdir(),"-cpinternal","utf-8","-cpstream","utf-8","-param",n],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+p=subprocess.Popen(["C:/Progress/OpenEdge/bin/_progres","-b","-q","-p","bench/LeakStress.p","-T",tempfile.gettempdir(),"-cpinternal","utf-8","-cpstream","utf-8","-param",n],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
 k=ctypes.windll.kernel32
 k.OpenProcess.restype=wintypes.HANDLE
 h=k.OpenProcess(0x1000|0x0400|0x0010,False,p.pid)

@@ -8,16 +8,14 @@ class Gallop.Http.ByteBufferTest:
 
     @Test.
     method public void NewBufferIsEmpty():
-        define variable oBuf as ByteBuffer no-undo.
-        oBuf = new ByteBuffer().
+        var ByteBuffer oBuf = new ByteBuffer().
         Assert:Equals(0, integer(oBuf:Size)).
     end method.
 
     @Test.
     method public void AppendAccumulatesBytes():
-        define variable oBuf  as ByteBuffer no-undo.
-        define variable mData as memptr     no-undo.
-        oBuf = new ByteBuffer().
+        var ByteBuffer oBuf = new ByteBuffer().
+        var memptr mData.
         mData = Bytes:Of("hello world").
         oBuf:Append(mData, 1, 5).
         oBuf:Append(mData, 6, 6).
@@ -28,9 +26,8 @@ class Gallop.Http.ByteBufferTest:
 
     @Test.
     method public void AppendWithOffsetCopiesOnlyTheRange():
-        define variable oBuf  as ByteBuffer no-undo.
-        define variable mData as memptr     no-undo.
-        oBuf = new ByteBuffer().
+        var ByteBuffer oBuf = new ByteBuffer().
+        var memptr mData.
         mData = Bytes:Of("abcdef").
         oBuf:Append(mData, 3, 2).
         set-size(mData) = 0.
@@ -39,10 +36,9 @@ class Gallop.Http.ByteBufferTest:
 
     @Test.
     method public void GrowsBeyondInitialCapacityWithoutLosingData():
-        define variable oBuf  as ByteBuffer no-undo.
-        define variable mData as memptr     no-undo.
-        define variable i     as integer    no-undo.
-        oBuf = new ByteBuffer(4).
+        var ByteBuffer oBuf = new ByteBuffer(4).
+        var memptr mData.
+        var integer i.
         mData = Bytes:Of("0123456789").
         do i = 1 to 100:
             oBuf:Append(mData, 1, 10).
@@ -54,10 +50,9 @@ class Gallop.Http.ByteBufferTest:
 
     @Test.
     method public void AsLongcharDecodesUtf8():
-        define variable oBuf  as ByteBuffer no-undo.
-        define variable mData as memptr     no-undo.
-        define variable lcOut as longchar   no-undo.
-        oBuf = new ByteBuffer().
+        var ByteBuffer oBuf = new ByteBuffer().
+        var memptr mData.
+        var longchar lcOut.
         /* U+00E9 as UTF-8: C3 A9 */
         set-size(mData) = 2.
         put-byte(mData, 1) = 195.

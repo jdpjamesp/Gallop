@@ -25,7 +25,7 @@ class Gallop.Http.Transport.SocketTransportTest:
 
     @Test.
     method public void SecureWithoutExplicitOptionsStillVerifiesAndSendsSni():
-        define variable cStr as character no-undo.
+        var character cStr.
         cStr = SocketTransport:ConnectString("example.com", 443, true, ?, 2000).
         Assert:IsTrue(index(cStr, "-ssl") > 0).
         Assert:IsTrue(index(cStr, "-servername example.com") > 0).

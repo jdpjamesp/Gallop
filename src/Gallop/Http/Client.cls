@@ -153,11 +153,11 @@ class Gallop.Http.Client:
         get.
         set.
 
-    define private variable iT0          as int64 no-undo.   /* trace timing of the current exchange */
-    define private variable iConnectMs   as int64 no-undo.
-    define private variable iFirstByteMs as int64 no-undo.
-    define private variable iSentBytes   as int64 no-undo.
-    define private variable iWireBytes   as int64 no-undo.   /* response body bytes as received (before decoding) */
+    var private int64 iT0.   /* trace timing of the current exchange */
+    var private int64 iConnectMs.
+    var private int64 iFirstByteMs.
+    var private int64 iSentBytes.
+    var private int64 iWireBytes.   /* response body bytes as received (before decoding) */
 
     constructor public Client():
         this-object(new SocketTransportFactory()).
@@ -192,10 +192,10 @@ class Gallop.Http.Client:
     end method.
 
     method private Response ExecuteCore(poRequest as Request):
-        define variable oCurrent  as Request  no-undo.
-        define variable oResp     as Response no-undo.
-        define variable iFollowed as integer  no-undo.
-        define variable dtDeadline as datetime-tz no-undo initial ?.
+        var Request oCurrent.
+        var Response oResp.
+        var integer iFollowed.
+        var datetime-tz dtDeadline = ?.
 
         if TotalTimeout > 0 then dtDeadline = add-interval(now, TotalTimeout, "seconds").
         oCurrent = WithDefaultHeaders(poRequest).
@@ -215,9 +215,8 @@ class Gallop.Http.Client:
     end method.
 
     method private Request CopyOf(poRequest as Request):
-        define variable oCopy as Request no-undo.
-        define variable i     as integer no-undo.
-        oCopy = new Request(poRequest:Method, poRequest:Url).
+        var Request oCopy = new Request(poRequest:Method, poRequest:Url).
+        var integer i.
         do i = 1 to poRequest:Headers:Count:
             oCopy:Headers:Add(poRequest:Headers:NameAt(i), poRequest:Headers:ValueAt(i)).
         end.
@@ -228,8 +227,8 @@ class Gallop.Http.Client:
 
     /* A copy carrying the default headers the request lacks (the caller's request is never modified). */
     method private Request WithDefaultHeaders(poRequest as Request):
-        define variable oCopy as Request no-undo.
-        define variable i     as integer no-undo.
+        var Request oCopy.
+        var integer i.
         if DefaultHeaders:Count = 0 then return poRequest.
         oCopy = CopyOf(poRequest).
         do i = 1 to DefaultHeaders:Count:
@@ -241,8 +240,8 @@ class Gallop.Http.Client:
 
     /* A copy with the jar's Cookie header, unless the caller set their own. */
     method private Request WithCookies(poRequest as Request):
-        define variable cCookie as character no-undo.
-        define variable oCopy   as Request   no-undo.
+        var character cCookie.
+        var Request oCopy.
         if not valid-object(Cookies) or poRequest:Headers:Has("Cookie") then return poRequest.
         cCookie = Cookies:HeaderFor(poRequest:Url).
         if cCookie = ? then return poRequest.
@@ -257,13 +256,13 @@ class Gallop.Http.Client:
 
     /* The follow-up request: method/body per the status, credentials dropped if the origin changes. */
     method private Request RedirectRequest(poFrom as Request, poResp as Response):
-        define variable oUrl      as Url        no-undo.
-        define variable cMethod   as character  no-undo.
-        define variable lKeepBody as logical    no-undo.
-        define variable lSameOrg  as logical    no-undo.
-        define variable oNew      as Request    no-undo.
-        define variable i         as integer    no-undo.
-        define variable cName     as character  no-undo.
+        var Url oUrl.
+        var character cMethod.
+        var logical lKeepBody.
+        var logical lSameOrg.
+        var Request oNew.
+        var integer i.
+        var character cName.
 
         oUrl     = poFrom:Url:Resolve(poResp:Headers:Get("Location")).
         lSameOrg = poFrom:Url:IsSameOrigin(oUrl).
@@ -290,7 +289,7 @@ class Gallop.Http.Client:
 
     /* Seconds a read may wait now: the read timeout, tightened to what is left of the total deadline. */
     method private integer SecondsAllowed(pdtDeadline as datetime-tz):
-        define variable iLeft as integer no-undo.
+        var integer iLeft.
         if pdtDeadline = ? then return ReadTimeout.
         iLeft = integer(truncate((interval(pdtDeadline, now, "milliseconds") + 999) / 1000, 0)).   /* round up */
         if iLeft <= 0 then
@@ -299,11 +298,11 @@ class Gallop.Http.Client:
     end method.
 
     method private Response ExecuteOnce(poRequest as Request, pdtDeadline as datetime-tz):
-        define variable oResp  as Response no-undo.
-        define variable lRetry as logical  no-undo.
-        define variable lAuto  as logical  no-undo.
+        var Response oResp.
+        var logical lRetry.
+        var logical lAuto.
 
-        define variable oSend as Request no-undo.
+        var Request oSend.
         lAuto = Decompress and not poRequest:Headers:Has("Accept-Encoding").
         oSend = poRequest.
         if lAuto then
@@ -341,13 +340,13 @@ class Gallop.Http.Client:
 
     /* The URL for the trace, with the values of secret-looking query parameters (RedactedQueryParams) masked. */
     method private character UrlText(poUrl as Url):
-        define variable cPQ    as character no-undo.
-        define variable cQuery as character no-undo.
-        define variable cOut   as character no-undo.
-        define variable cPair  as character no-undo.
-        define variable cHide  as character no-undo.
-        define variable i      as integer   no-undo.
-        define variable iEq    as integer   no-undo.
+        var character cPQ.
+        var character cQuery.
+        var character cOut.
+        var character cPair.
+        var character cHide.
+        var integer i.
+        var integer iEq.
         cPQ = poUrl:PathAndQuery.
         if index(cPQ, "?") > 0 then
         do:
@@ -367,9 +366,9 @@ class Gallop.Http.Client:
     end method.
 
     method private void TraceHeaders(pcPrefix as character, poHeaders as HeaderCollection):
-        define variable i      as integer   no-undo.
-        define variable cName  as character no-undo.
-        define variable cHide  as character no-undo.
+        var integer i.
+        var character cName.
+        var character cHide.
         cHide = lc(replace(RedactedHeaders, " ", "")).
         do i = 1 to poHeaders:Count:
             cName = poHeaders:NameAt(i).
@@ -379,8 +378,8 @@ class Gallop.Http.Client:
 
     /* Body text (capped) when it is a text-like type; otherwise just its size. */
     method private void TraceBody(pcPrefix as character, poBody as ByteBuffer, pcContentType as character):
-        define variable oSlice as ByteBuffer no-undo.
-        define variable cType  as character  no-undo.
+        var ByteBuffer oSlice.
+        var character cType.
         if not TraceBodies or not valid-object(poBody) then return.
         cType = lc(if pcContentType = ? then "" else pcContentType).
         if index(cType, "text") = 0 and index(cType, "json") = 0 and index(cType, "xml") = 0
@@ -414,14 +413,14 @@ class Gallop.Http.Client:
 
     /* The response with its body decompressed, when it carries a Content-Encoding we understand. */
     method private Response Decoded(poResp as Response):
-        define variable cCoding  as character      no-undo.
-        define variable oDecoder as ContentDecoder no-undo.
-        define variable oBody    as ByteBuffer     no-undo.
-        define variable oView    as HeaderCollection no-undo.
-        define variable oOld     as ByteBuffer     no-undo.
-        define variable oDecoded as Response       no-undo.
-        define variable i        as integer        no-undo.
-        define variable cName    as character      no-undo.
+        var character cCoding.
+        var ContentDecoder oDecoder.
+        var ByteBuffer oBody.
+        var HeaderCollection oView.
+        var ByteBuffer oOld.
+        var Response oDecoded.
+        var integer i.
+        var character cName.
 
         cCoding = poResp:Headers:Get("Content-Encoding").
         if cCoding = ? or poResp:Body:Size = 0 then return poResp.
@@ -453,8 +452,8 @@ class Gallop.Http.Client:
 
     /* The request as it goes on the wire: through the proxy (absolute-form + Proxy-Authorization) when one applies. */
     method private Request ForProxy(poRequest as Request):
-        define variable oCopy as Request no-undo.
-        define variable cAuth as character no-undo.
+        var Request oCopy.
+        var character cAuth.
         if not valid-object(Proxy) or not Proxy:AppliesTo(poRequest:Url:Host) then return poRequest.
         if poRequest:Url:IsSecure then
             undo, throw new ConnectError(substitute("Cannot reach &1 through the proxy &2:&3: OpenEdge sockets cannot tunnel TLS (CONNECT). Add the host to Proxy:NoProxy to connect directly.",
@@ -481,18 +480,18 @@ class Gallop.Http.Client:
     /* One try. plRetry is set (and ? returned) only when a reused connection of an idempotent request
        turned out dead before any response byte arrived; that is safe to repeat. */
     method private Response Attempt(poRequest as Request, pdtDeadline as datetime-tz, output plRetry as logical):
-        define variable oTransport as ISocketTransport no-undo.
-        define variable oParser    as ResponseParser   no-undo.
-        define variable oResp      as Response         no-undo.
-        define variable mBuf       as memptr           no-undo.
-        define variable iRead      as int64            no-undo.
-        define variable lReused    as logical          no-undo.
-        define variable lKeep      as logical          no-undo.
-        define variable lGotBytes  as logical          no-undo.
-        define variable lPoolIt    as logical          no-undo.
-        define variable lRetryable as logical          no-undo.
-        define variable iIdleLimit as int64            no-undo.
-        define variable iSentAt    as int64            no-undo.
+        var ISocketTransport oTransport.
+        var ResponseParser oParser.
+        var Response oResp.
+        var memptr mBuf.
+        var int64 iRead.
+        var logical lReused.
+        var logical lKeep.
+        var logical lGotBytes.
+        var logical lPoolIt.
+        var logical lRetryable.
+        var int64 iIdleLimit.
+        var int64 iSentAt.
 
         plRetry = false.
         SecondsAllowed(pdtDeadline).            /* already out of time? */
@@ -572,9 +571,9 @@ class Gallop.Http.Client:
 
     /* The request bytes: head plus inline body, or head followed by the streamed body in chunks. */
     method private void SendRequest(poTransport as ISocketTransport, poRequest as Request, plKeep as logical):
-        define variable oChunk as ByteBuffer no-undo.
-        define variable oHead  as ByteBuffer no-undo.
-        define variable iGot   as int64      no-undo.
+        var ByteBuffer oChunk.
+        var ByteBuffer oHead.
+        var int64 iGot.
         if not valid-object(poRequest:BodySource) then
         do:
             oHead = Gallop.Http.Wire.RequestWriter:Write(poRequest, plKeep).
@@ -602,7 +601,7 @@ class Gallop.Http.Client:
     end method.
 
     method private logical WantsClose(poRequest as Request):
-        define variable cConn as character no-undo.
+        var character cConn.
         cConn = poRequest:Headers:Get("Connection").
         if cConn = ? then return false.
         return lookup("close", replace(lc(cConn), " ", "")) > 0.

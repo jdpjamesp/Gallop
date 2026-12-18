@@ -12,7 +12,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.ProxyIntegrationTest:
 
-    define private variable cBase as character no-undo.
+    var private character cBase.
 
     constructor public ProxyIntegrationTest():
         cBase = os-getenv("GALLOP_TEST_SERVER").
@@ -21,10 +21,9 @@ class Gallop.Http.ProxyIntegrationTest:
 
     @Test.
     method public void RequestIsForwardedByTheProxyAndTheOriginSeesTheRightHost():
-        define variable oClient as Client   no-undo.
-        define variable oResp   as Response no-undo.
-        define variable oJson   as JsonObject no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var Response oResp.
+        var JsonObject oJson.
         oClient:Proxy = new ProxyOptions("127.0.0.1", 8888).
         oResp = oClient:Execute(RequestBuilder:Get(cBase + "/echo?via=proxy"):Header("X-Keep", "me"):Build()).
         Assert:Equals(200, oResp:StatusCode).
@@ -36,9 +35,8 @@ class Gallop.Http.ProxyIntegrationTest:
 
     @Test.
     method public void PostBodyIsForwardedThroughTheProxy():
-        define variable oClient as Client   no-undo.
-        define variable oJson  as JsonObject no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var JsonObject oJson.
         oClient:Proxy = new ProxyOptions("127.0.0.1", 8888).
         oJson = cast(oClient:Execute(RequestBuilder:Post(cBase + "/echo"):Body("payload", "text/plain"):Build()):AsJson(), JsonObject).
         Assert:Equals("payload", oJson:GetCharacter("body")).
@@ -46,17 +44,15 @@ class Gallop.Http.ProxyIntegrationTest:
 
     @Test.
     method public void ProxyThatRequiresAuthAnswers407WithoutCredentials():
-        define variable oClient as Client no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
         oClient:Proxy = new ProxyOptions("127.0.0.1", 8889).
         Assert:Equals(407, oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()):StatusCode).
     end method.
 
     @Test.
     method public void ProxyCredentialsLetTheRequestThrough():
-        define variable oClient as Client       no-undo.
-        define variable oProxy  as ProxyOptions no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var ProxyOptions oProxy.
         oProxy = ProxyOptions:Parse("http://user:secret@127.0.0.1:8889").
         oClient:Proxy = oProxy.
         Assert:Equals("hello", oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()):AsText()).
@@ -64,9 +60,8 @@ class Gallop.Http.ProxyIntegrationTest:
 
     @Test.
     method public void UnreachableProxyIsAConnectError():
-        define variable oClient as Client no-undo.
-        define variable lCaught as logical no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var logical lCaught.
         oClient:ConnectTimeout = 1000.
         oClient:Proxy = new ProxyOptions("127.0.0.1", 1).
         oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()).

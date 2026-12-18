@@ -7,8 +7,8 @@ block-level on error undo, throw.
 
 class Gallop.Http.Body.FileBody implements IBodySource:
 
-    define private variable cPath as character no-undo.
-    define private variable iPos  as int64     no-undo.
+    var private character cPath.
+    var private int64 iPos.
 
     define public property ContentLength as int64 no-undo get. private set.
     define public property ContentType as character no-undo initial "application/octet-stream" get. set.
@@ -44,8 +44,8 @@ class Gallop.Http.Body.FileBody implements IBodySource:
     end method.
 
     method public int64 ReadChunk(poOut as ByteBuffer, piMax as int64):
-        define variable mTmp as memptr no-undo.
-        define variable iLen as int64  no-undo.
+        var memptr mTmp.
+        var int64 iLen.
         iLen = minimum(piMax, ContentLength - iPos).
         if iLen <= 0 then return 0.
         do on error undo, throw:

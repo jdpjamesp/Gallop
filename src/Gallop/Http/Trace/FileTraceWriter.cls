@@ -5,7 +5,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.Trace.FileTraceWriter implements ITraceWriter:
 
-    define private variable cFile as character no-undo.
+    var private character cFile.
 
     constructor public FileTraceWriter(pcFile as character):
         cFile = pcFile.

@@ -4,13 +4,13 @@ block-level on error undo, throw.
 class Gallop.Http.Body.UrlEncoder:
 
     method public static character Encode(pcText as character):
-        define variable mUtf  as memptr    no-undo.
-        define variable lcText as longchar no-undo.
-        define variable cOut  as character no-undo.
-        define variable i     as integer   no-undo.
-        define variable iByte as integer   no-undo.
-        define variable cCh   as character no-undo.
-        define variable cHex  as character no-undo initial "0123456789ABCDEF".
+        var memptr mUtf.
+        var longchar lcText.
+        var character cOut.
+        var integer i.
+        var integer iByte.
+        var character cCh.
+        var character cHex = "0123456789ABCDEF".
         if pcText = ? or pcText = "" then return "".
         do on error undo, throw:
             lcText = pcText.

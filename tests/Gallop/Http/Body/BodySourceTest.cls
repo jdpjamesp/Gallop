@@ -11,7 +11,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.Body.BodySourceTest:
 
-    define private variable cDir as character no-undo.
+    var private character cDir.
 
     @Setup.
     method public void Setup():
@@ -19,10 +19,9 @@ class Gallop.Http.Body.BodySourceTest:
     end method.
 
     method private character Drain(poSrc as IBodySource, piChunk as int64):
-        define variable oAll   as ByteBuffer no-undo.
-        define variable iGot   as int64      no-undo.
-        define variable cText  as character  no-undo.
-        oAll = new ByteBuffer().
+        var ByteBuffer oAll = new ByteBuffer().
+        var int64 iGot.
+        var character cText.
         repeat:
             iGot = poSrc:ReadChunk(oAll, piChunk).
             if iGot = 0 then leave.
@@ -33,7 +32,7 @@ class Gallop.Http.Body.BodySourceTest:
     end method.
 
     method private character MakeFile(pcName as character, pcText as character):
-        define variable cPath as character no-undo.
+        var character cPath.
         cPath = cDir + pcName.
         output to value(cPath).
         put unformatted pcText.
@@ -52,8 +51,7 @@ class Gallop.Http.Body.BodySourceTest:
 
     @Test.
     method public void FormDataEncodesPairsAndKeepsOrderAndDuplicates():
-        define variable oForm as FormData no-undo.
-        oForm = new FormData().
+        var FormData oForm = new FormData().
         oForm:Add("name", "Jo Smith").
         oForm:Add("tag", "a&b").
         oForm:Add("tag", "c").
@@ -64,8 +62,7 @@ class Gallop.Http.Body.BodySourceTest:
 
     @Test.
     method public void FileBodyStreamsTheWholeFileInChunks():
-        define variable oBody as FileBody no-undo.
-        oBody = new FileBody(MakeFile("gallop-fb1.txt", "0123456789abcdefghij")).
+        var FileBody oBody = new FileBody(MakeFile("gallop-fb1.txt", "0123456789abcdefghij")).
         Assert:Equals(20, oBody:ContentLength).
         Assert:Equals("0123456789abcdefghij", Drain(oBody, 7)).
         os-delete value(cDir + "gallop-fb1.txt").
@@ -73,8 +70,7 @@ class Gallop.Http.Body.BodySourceTest:
 
     @Test.
     method public void FileBodyCanBeResetAndReadAgain():
-        define variable oBody as FileBody no-undo.
-        oBody = new FileBody(MakeFile("gallop-fb2.txt", "hello")).
+        var FileBody oBody = new FileBody(MakeFile("gallop-fb2.txt", "hello")).
         Assert:Equals("hello", Drain(oBody, 2)).
         oBody:Reset().
         Assert:Equals("hello", Drain(oBody, 100)).
@@ -83,14 +79,12 @@ class Gallop.Http.Body.BodySourceTest:
 
     @Test(expected="Gallop.Http.Errors.InvalidRequestError").
     method public void MissingFileIsRejectedUpFront():
-        define variable oBody as FileBody no-undo.
-        oBody = new FileBody(cDir + "no-such-file-gallop.bin").
+        var FileBody oBody = new FileBody(cDir + "no-such-file-gallop.bin").
     end method.
 
     @Test.
     method public void EmptyFileGivesAnEmptyBody():
-        define variable oBody as FileBody no-undo.
-        oBody = new FileBody(MakeFile("gallop-fb3.txt", "")).
+        var FileBody oBody = new FileBody(MakeFile("gallop-fb3.txt", "")).
         Assert:Equals(0, oBody:ContentLength).
         Assert:Equals("", Drain(oBody, 10)).
         os-delete value(cDir + "gallop-fb3.txt").
@@ -100,10 +94,9 @@ class Gallop.Http.Body.BodySourceTest:
 
     @Test.
     method public void MultipartBodyHasFieldsFilesAndClosingBoundary():
-        define variable oMp   as MultipartBody no-undo.
-        define variable cText as character     no-undo.
-        define variable cB    as character     no-undo.
-        oMp = new MultipartBody().
+        var MultipartBody oMp = new MultipartBody().
+        var character cText.
+        var character cB.
         oMp:AddField("title", "Hi").
         oMp:AddFile("doc", MakeFile("gallop-mp1.txt", "FILEDATA"), "text/plain").
         cB = oMp:Boundary.
@@ -119,9 +112,8 @@ class Gallop.Http.Body.BodySourceTest:
 
     @Test.
     method public void MultipartLengthIsExactAndResetReplaysIdentically():
-        define variable oMp as MultipartBody no-undo.
-        define variable c1  as character     no-undo.
-        oMp = new MultipartBody().
+        var MultipartBody oMp = new MultipartBody().
+        var character c1.
         oMp:AddField("a", "1").
         oMp:AddFile("f", MakeFile("gallop-mp2.txt", "xyz")).
         c1 = Drain(oMp, 5).            /* Drain asserts ContentLength = bytes produced */
@@ -132,8 +124,7 @@ class Gallop.Http.Body.BodySourceTest:
 
     @Test.
     method public void FilesWithoutAContentTypeAreOctetStream():
-        define variable oMp as MultipartBody no-undo.
-        oMp = new MultipartBody().
+        var MultipartBody oMp = new MultipartBody().
         oMp:AddFile("f", MakeFile("gallop-mp3.bin", "x")).
         Assert:IsTrue(index(Drain(oMp, 1000), "Content-Type: application/octet-stream") > 0).
         os-delete value(cDir + "gallop-mp3.bin").
@@ -141,15 +132,13 @@ class Gallop.Http.Body.BodySourceTest:
 
     @Test(expected="Gallop.Http.Errors.InvalidRequestError").
     method public void QuoteAndLineBreakInAFieldNameAreRejected():
-        define variable oMp as MultipartBody no-undo.
-        oMp = new MultipartBody().
+        var MultipartBody oMp = new MultipartBody().
         oMp:AddField('a"' + chr(13) + chr(10) + "X: y", "v").
     end method.
 
     @Test(expected="Gallop.Http.Errors.InvalidRequestError").
     method public void AddingAfterTheBodyHasBeenReadIsRejected():
-        define variable oMp as MultipartBody no-undo.
-        oMp = new MultipartBody().
+        var MultipartBody oMp = new MultipartBody().
         oMp:AddField("a", "1").
         Drain(oMp, 100).
         oMp:AddField("b", "2").

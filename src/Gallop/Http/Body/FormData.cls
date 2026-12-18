@@ -11,7 +11,7 @@ class Gallop.Http.Body.FormData:
         field fldValue as character
         index idx is primary unique seq.
 
-    define private variable iNext as integer no-undo initial 1.
+    var private integer iNext = 1.
 
     method public FormData Add(pcName as character, pcValue as character):
         create ttField.
@@ -23,7 +23,7 @@ class Gallop.Http.Body.FormData:
     end method.
 
     method public character Encoded():
-        define variable cOut as character no-undo.
+        var character cOut.
         for each ttField by ttField.seq:
             cOut = cOut + (if cOut = "" then "" else "&")
                  + Gallop.Http.Body.UrlEncoder:Encode(ttField.fldName) + "="

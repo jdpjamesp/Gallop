@@ -24,8 +24,8 @@ class Gallop.Http.Compression.ContentDecoder:
 
     /* True when every coding in pcEncoding is one this decoder handles. */
     method public logical CanDecode(pcEncoding as character):
-        define variable i       as integer   no-undo.
-        define variable cCoding as character no-undo.
+        var integer i.
+        var character cCoding.
         if pcEncoding = ? or trim(pcEncoding) = "" then return false.
         do i = 1 to num-entries(pcEncoding):
             cCoding = lc(trim(entry(i, pcEncoding))).
@@ -36,13 +36,12 @@ class Gallop.Http.Compression.ContentDecoder:
 
     /* A new buffer with the decoded body; the codings are undone last-applied first. The caller owns it. */
     method public ByteBuffer Decode(poBody as ByteBuffer, pcEncoding as character):
-        define variable oInflater as Inflater   no-undo.
-        define variable oCurrent  as ByteBuffer no-undo.
-        define variable oNext     as ByteBuffer no-undo.
-        define variable i         as integer    no-undo.
-        define variable cCoding   as character  no-undo.
+        var Inflater oInflater = new Inflater().
+        var ByteBuffer oCurrent.
+        var ByteBuffer oNext.
+        var integer i.
+        var character cCoding.
 
-        oInflater = new Inflater().
         assign oInflater:MaxOutput      = MaxOutput
                oInflater:VerifyChecksum = VerifyChecksum
                oInflater:ChecksumLimit  = ChecksumLimit.

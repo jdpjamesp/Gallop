@@ -17,14 +17,14 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
         field segSize as int64
         index idx is primary unique seq.
 
-    define private variable iNext   as integer no-undo initial 1.
-    define private variable iCur    as integer no-undo initial 1.
-    define private variable iOffset as int64   no-undo.
-    define private variable lSealed as logical no-undo.
-    define private variable cCrLf   as character no-undo.
+    var private integer iNext = 1.
+    var private integer iCur = 1.
+    var private int64 iOffset.
+    var private logical lSealed.
+    var private character cCrLf.
 
     define public property Boundary as character no-undo get. private set.
-    define private variable iLength as int64 no-undo.
+    var private int64 iLength.
     /* Reading the length seals the body (adds the closing boundary), so it is always the exact size sent. */
     define public property ContentLength as int64 no-undo
         get():
@@ -53,8 +53,7 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
     end method.
 
     method private void AddText(pcText as character):
-        define variable oBuf as ByteBuffer no-undo.
-        oBuf = new ByteBuffer().
+        var ByteBuffer oBuf = new ByteBuffer().
         oBuf:AppendLongchar(pcText, "utf-8").
         create ttSeg.
         assign ttSeg.seq = iNext  ttSeg.segBuf = oBuf  ttSeg.segSize = oBuf:Size  iNext = iNext + 1
@@ -77,8 +76,8 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
     end method.
 
     method public MultipartBody AddFile(pcName as character, pcPath as character, pcContentType as character):
-        define variable cFull as character no-undo.
-        define variable cLeaf as character no-undo.
+        var character cFull.
+        var character cLeaf.
         NotSealed().
         Gallop.Http.Body.FileBody:Locate(pcPath).
         if file-info:full-pathname = ? or index(file-info:file-type, "F") = 0 then
@@ -111,9 +110,9 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
     end method.
 
     method public int64 ReadChunk(poOut as ByteBuffer, piMax as int64):
-        define variable iTotal as int64  no-undo.
-        define variable iTake  as int64  no-undo.
-        define variable mTmp   as memptr no-undo.
+        var int64 iTotal.
+        var int64 iTake.
+        var memptr mTmp.
         Seal().
         do on error undo, throw:
             do while iTotal < piMax:

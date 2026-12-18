@@ -11,9 +11,9 @@ block-level on error undo, throw.
 
 class Gallop.Http.ReverseProxyTest:
 
-    define private variable cCrLf   as character   no-undo.
-    define private variable oNet    as FakeNetwork no-undo.
-    define private variable oClient as Client      no-undo.
+    var private character cCrLf.
+    var private FakeNetwork oNet.
+    var private Client oClient.
 
     @Setup.
     method public void Setup():
@@ -38,8 +38,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void Gateway502WithAnHtmlPageIsAResponse():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 502 Bad Gateway" + cCrLf + "Server: nginx" + cCrLf + "Content-Type: text/html" + cCrLf +
                       "Content-Length: 30" + cCrLf + "Connection: close" + cCrLf + cCrLf + "<html><h1>502 Bad Gateway</h1>").
@@ -53,8 +53,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void Service503WithRetryAfterKeepsItsHeadersAndTheConnectionIsReusable():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 503 Service Unavailable" + cCrLf + "Retry-After: 120" + cCrLf + "Content-Length: 4" + cCrLf + cCrLf + "busy").
         oFake:Enqueue(Ok("fine")).
@@ -67,7 +67,7 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void Gateway504ChunkedErrorPageIsDecoded():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 504 Gateway Timeout" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf +
                       "7" + cCrLf + "timeout" + cCrLf + "0" + cCrLf + cCrLf).
@@ -78,8 +78,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void ForwardedHeadersAreSentVerbatimAndProxyResponseHeadersAreKept():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Via: 1.1 varnish, 1.1 haproxy" + cCrLf + "X-Cache: HIT" + cCrLf +
                       "X-Served-By: cache-fra-1" + cCrLf + "Content-Length: 2" + cCrLf + cCrLf + "ok").
@@ -99,8 +99,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void ExpectContinueIsSentAsGivenAndTheInterim100IsSkipped():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 100 Continue" + cCrLf + cCrLf).
         oFake:Enqueue("HTTP/1.1 201 Created" + cCrLf + "Content-Length: 3" + cCrLf + cCrLf + "yes").
@@ -115,7 +115,7 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void A417ExpectationFailedIsAnOrdinaryResponse():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 417 Expectation Failed" + cCrLf + "Content-Length: 0" + cCrLf + cCrLf).
         Assert:Equals(417, oClient:Execute(RequestBuilder:Post("http://app.example.com/u"):Header("Expect", "100-continue"):Body("x", "text/plain"):Build()):StatusCode).
@@ -125,7 +125,7 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void HostHeaderCarriesThePublicNameAndNonDefaultPort():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("x")).
         Get("http://api.example.com:8080/app/v1/items?x=1").
@@ -135,8 +135,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void RelativeLocationUnderAPathPrefixResolvesAgainstThePrefix():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue(Moved(302, "login")).
         oFake:Enqueue(Ok("login page")).
@@ -146,8 +146,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void ParentRelativeAndQueryOnlyLocationsResolve():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue(Moved(301, "../other/page?x=1")).
         oFake:Enqueue(Moved(302, "?page=2")).
@@ -158,8 +158,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void SchemeRelativeLocationKeepsTheScheme():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Moved(302, "//cdn.example.net/asset")).
@@ -171,8 +171,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void ProxyRewrittenAbsoluteLocationOnAnotherHostDropsCredentials():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Moved(301, "http://internal-backend.local:9000/app/x")).
@@ -185,8 +185,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void HttpsToHttpRedirectIsFollowedWithoutCredentials():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Moved(302, "http://example.com/plain")).
@@ -201,7 +201,7 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void Http10CloseDelimitedResponseFromAnOldProxyIsRead():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.0 200 OK" + cCrLf + "Server: squid" + cCrLf + cCrLf + "old school body").
         Assert:Equals("old school body", Get("http://example.com/"):AsText()).
@@ -210,7 +210,7 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void Status204And304HaveNoBodyAndKeepTheConnection():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 204 No Content" + cCrLf + "X-Trace: a" + cCrLf + cCrLf).
         oFake:Enqueue("HTTP/1.1 304 Not Modified" + cCrLf + "ETag: ~"v1~"" + cCrLf + cCrLf).
@@ -223,8 +223,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void ChunkedWithTrailersFromAProxyIsReusableAndTrailersAreHeaders():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Transfer-Encoding: chunked" + cCrLf + cCrLf +
                       "5" + cCrLf + "hello" + cCrLf + "0" + cCrLf + "X-Checksum: abc" + cCrLf + cCrLf).
@@ -238,8 +238,8 @@ class Gallop.Http.ReverseProxyTest:
 
     @Test.
     method public void ProxyClosingAnIdleKeepAliveSocketIsInvisibleToIdempotentRequests():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Ok("first")).                 /* then EOF: the proxy closed the idle connection */

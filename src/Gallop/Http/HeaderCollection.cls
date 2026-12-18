@@ -11,9 +11,9 @@ class Gallop.Http.HeaderCollection:
         index idxSeq is primary unique seq
         index idxName lowerName seq.
 
-    define private variable iNextSeq as integer no-undo initial 1.
+    var private integer iNextSeq = 1.
 
-    define private variable iCount as integer no-undo.
+    var private integer iCount.
 
     define public property Count as integer no-undo
         get():
@@ -42,8 +42,8 @@ class Gallop.Http.HeaderCollection:
 
     /* All values for the name joined with ", " (RFC 9110 5.3); ? if absent. */
     method public character Get(pcName as character):
-        define variable cResult as character no-undo initial ?.
-        define variable cLower  as character no-undo.
+        var character cResult = ?.
+        var character cLower.
         cLower = lc(pcName).
         for each ttHeader where ttHeader.lowerName = cLower by ttHeader.seq:
             cResult = (if cResult = ? then ttHeader.val else cResult + ", " + ttHeader.val).
@@ -52,7 +52,7 @@ class Gallop.Http.HeaderCollection:
     end method.
 
     method public void Remove(pcName as character):
-        define variable cLower as character no-undo.
+        var character cLower.
         cLower = lc(pcName).
         for each ttHeader where ttHeader.lowerName = cLower:
             delete ttHeader.
@@ -62,7 +62,7 @@ class Gallop.Http.HeaderCollection:
 
     /* 1-based, in insertion order. Returns ? when out of range. */
     method public character NameAt(piIndex as integer):
-        define variable iPos as integer no-undo.
+        var integer iPos.
         for each ttHeader by ttHeader.seq:
             iPos = iPos + 1.
             if iPos = piIndex then return ttHeader.name.
@@ -71,7 +71,7 @@ class Gallop.Http.HeaderCollection:
     end method.
 
     method public character ValueAt(piIndex as integer):
-        define variable iPos as integer no-undo.
+        var integer iPos.
         for each ttHeader by ttHeader.seq:
             iPos = iPos + 1.
             if iPos = piIndex then return ttHeader.val.

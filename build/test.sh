@@ -65,7 +65,7 @@ cat > ablunit/ablunit.json <<JSON
 JSON
 rm -f ablunit/results.xml
 export PROPATH="$(dirname "$CORE")${SEP}src${SEP}tests${SEP}$DLC/$NETLIB/netlib/OpenEdge.Net.pl"
-MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -p "$CORE" -T "$TMPD" -certstorepath "$(wpath)/tests/tls/out/trust" -cpinternal utf-8 -cpstream utf-8 -param "CFG=ablunit/ablunit.json ALIASES= ATTR_ABLUNIT_EVENT_FILE=ablunit/updates.log" | grep -v '^ABLUNIT_STATUS={"action":"\(TEST_\|COMPLETE\)'
+MSYS_NO_PATHCONV=1 "$DLC/bin/_progres" -b -q -p "$CORE" -T "$TMPD" -certstorepath "$(wpath)/tests/tls/out/trust" -cpinternal utf-8 -cpstream utf-8 -param "CFG=ablunit/ablunit.json ALIASES= ATTR_ABLUNIT_EVENT_FILE=ablunit/updates.log" | grep -v '^ABLUNIT_STATUS={"action":"\(TEST_\|COMPLETE\)'
 [ -f ablunit/results.xml ] || { echo "No results.xml - see ablunit/updates.log"; exit 2; }
 $PY - <<'PY'
 import xml.etree.ElementTree as E

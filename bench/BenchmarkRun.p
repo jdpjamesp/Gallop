@@ -8,28 +8,26 @@ using OpenEdge.Net.HTTP.IHttpRequest.
 using OpenEdge.Net.HTTP.IHttpResponse.
 using OpenEdge.Net.HTTP.ClientBuilder.
 
-define variable cArg      as character no-undo.
-define variable cSizes    as character no-undo initial "1024,1048576,52428800".
-define variable iReps     as integer   no-undo initial 3.
-define variable cClients  as character no-undo initial "gallop,stock,dotnet".
-define variable cBase     as character no-undo initial "http://127.0.0.1:8765".
-define variable cUrl      as character no-undo.
-define variable oGallop   as Client    no-undo.
-define variable oStock    as IHttpClient no-undo.
-define variable oDotnet   as System.Net.Http.HttpClient no-undo.
-define variable iSize     as int64     no-undo.
-define variable i         as integer   no-undo.
-define variable j         as integer   no-undo.
-define variable k         as integer   no-undo.
-define variable cClient   as character no-undo.
-define variable lChunked  as logical   no-undo.
-define variable aMs       as integer   no-undo extent 20.
-define variable iGot      as int64     no-undo.
-define variable iT0       as int64     no-undo.
-define variable iBest     as integer   no-undo.
-define variable iMedian   as integer   no-undo.
-define variable iTmp      as integer   no-undo.
-define variable cErr      as character no-undo.
+var character cArg.
+var character cSizes = "1024,1048576,52428800".
+var integer iReps = 3.
+var character cClients = "gallop,stock,dotnet".
+var character cBase = "http://127.0.0.1:8765".
+var character cUrl.
+var Client oGallop.
+var IHttpClient oStock.
+var System.Net.Http.HttpClient oDotnet.
+var int64 iSize.
+var integer i.
+var integer j.
+var integer k.
+var character cClient.
+var logical lChunked.
+var int64 iGot.
+var int64 iT0.
+var integer iBest.
+var integer iMedian.
+var character cErr.
 
 cArg = session:parameter.
 if num-entries(cArg, ";") >= 1 and entry(1, cArg, ";") <> "" then cSizes   = entry(1, cArg, ";").
@@ -79,11 +77,11 @@ procedure MeasureCase:
     define output parameter piMedian as integer   no-undo.
     define output parameter piGot    as int64     no-undo.
     define output parameter pcErr    as character no-undo.
-    define variable r  as integer no-undo.
-    define variable a  as integer no-undo extent 20.
-    define variable m  as integer no-undo.
-    define variable n  as integer no-undo.
-    define variable t  as integer no-undo.
+    var integer r.
+    var integer[20] a.
+    var integer m.
+    var integer n.
+    var integer t.
 
     pcErr = "".
     /* one warm-up (connection, JIT, class loading), then iReps timed runs */
@@ -109,11 +107,11 @@ procedure OneRequest:
     define input  parameter pcClient as character no-undo.
     define input  parameter pcUrl    as character no-undo.
     define output parameter piGot    as int64     no-undo.
-    define variable oReq   as IHttpRequest no-undo.
-    define variable oResp  as IHttpResponse no-undo.
-    define variable oGResp as Gallop.Http.Response no-undo.
-    define variable oMsg   as System.Net.Http.HttpResponseMessage no-undo.
-    define variable oBytes as System.Array no-undo.
+    var IHttpRequest oReq.
+    var IHttpResponse oResp.
+    var Gallop.Http.Response oGResp.
+    var System.Net.Http.HttpResponseMessage oMsg.
+    var System.Array oBytes.
 
     case pcClient:
         when "gallop" then

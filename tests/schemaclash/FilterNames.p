@@ -1,7 +1,7 @@
 /* Keeps the names that are not OpenEdge keywords (keywords cannot be field names): -param "<in.txt>;<out.txt>" */
-define variable cIn  as character no-undo.
-define variable cOut as character no-undo.
-define variable cName as character no-undo.
+var character cIn.
+var character cOut.
+var character cName.
 cIn  = entry(1, session:parameter, ";").
 cOut = entry(2, session:parameter, ";").
 input from value(cIn).

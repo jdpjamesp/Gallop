@@ -18,8 +18,8 @@ class Gallop.Http.Transport.ConnectionPool:
         index idxSeq is primary unique seq
         index idxKey poolKey seq.
 
-    define private variable oFactory as ITransportFactory no-undo.
-    define private variable iNextSeq as integer           no-undo initial 1.
+    var private ITransportFactory oFactory.
+    var private integer iNextSeq = 1.
 
     define public property IdleCount as integer no-undo get. private set.
 
@@ -48,9 +48,9 @@ class Gallop.Http.Transport.ConnectionPool:
     /* A connected transport: a still-fresh idle one when available, otherwise a new one. */
     method public ISocketTransport Acquire(pcHost as character, piPort as integer, plSecure as logical,
                                            output plReused as logical):
-        define variable cKey     as character        no-undo.
-        define variable oT       as ISocketTransport no-undo.
-        define variable lExpired as logical          no-undo.
+        var character cKey.
+        var ISocketTransport oT.
+        var logical lExpired.
 
         cKey = KeyOf(pcHost, piPort, plSecure).
         plReused = false.
@@ -94,8 +94,8 @@ class Gallop.Http.Transport.ConnectionPool:
        not reuse the connection after that, so it is never handed out just as the proxy closes it. */
     method public void Release(pcHost as character, piPort as integer, plSecure as logical,
                                poTransport as ISocketTransport, plReusable as logical, piIdleLimitMs as int64):
-        define variable cKey   as character no-undo.
-        define variable iCount as integer   no-undo.
+        var character cKey.
+        var integer iCount.
 
         if not plReusable or MaxIdlePerHost < 1 then
         do:
@@ -128,7 +128,7 @@ class Gallop.Http.Transport.ConnectionPool:
 
     /* Close every idle connection for one host (used when one turned out to be stale). */
     method public void CloseIdle(pcHost as character, piPort as integer, plSecure as logical):
-        define variable cKey as character no-undo.
+        var character cKey.
         cKey = KeyOf(pcHost, piPort, plSecure).
         for each ttIdle where ttIdle.poolKey = cKey:
             cast(ttIdle.transport, ISocketTransport):Close().

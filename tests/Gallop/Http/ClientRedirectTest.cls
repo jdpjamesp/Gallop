@@ -9,9 +9,9 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientRedirectTest:
 
-    define private variable cCrLf   as character   no-undo.
-    define private variable oNet    as FakeNetwork no-undo.
-    define private variable oClient as Client      no-undo.
+    var private character cCrLf.
+    var private FakeNetwork oNet.
+    var private Client oClient.
 
     @Setup.
     method public void Setup():
@@ -31,11 +31,11 @@ class Gallop.Http.ClientRedirectTest:
 
     /* the n-th request line sent on a fake (1-based): lines ending in " HTTP/1.1" */
     method private character RequestLine(poFake as FakeTransport, piN as integer):
-        define variable cSent  as character no-undo.
-        define variable iPos   as integer   no-undo.
-        define variable iStart as integer   no-undo.
-        define variable iVerb  as integer   no-undo.
-        define variable i      as integer   no-undo.
+        var character cSent.
+        var integer iPos.
+        var integer iStart.
+        var integer iVerb.
+        var integer i.
         cSent = poFake:Sent:AsCharacter().
         do i = 1 to piN:
             iPos = index(cSent, " HTTP/1.1" + cCrLf, iPos + 1).
@@ -49,8 +49,8 @@ class Gallop.Http.ClientRedirectTest:
     end method.
 
     method private integer CountOf(pcHaystack as character, pcNeedle as character):
-        define variable iPos   as integer no-undo.
-        define variable iCount as integer no-undo.
+        var integer iPos.
+        var integer iCount.
         iPos = index(pcHaystack, pcNeedle).
         do while iPos > 0:
             iCount = iCount + 1.
@@ -61,8 +61,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void Follows302WithAGetAndReportsTheFinalUrl():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(302, "/landing")).
         oFake:Enqueue(Ok("arrived")).
@@ -76,8 +76,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void Redirect301And302TurnPostIntoGetWithoutBody():
-        define variable oFake as FakeTransport no-undo.
-        define variable cSent as character     no-undo.
+        var FakeTransport oFake.
+        var character cSent.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(301, "/there")).
         oFake:Enqueue(Ok("ok")).
@@ -92,7 +92,7 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void Redirect303BecomesGetButHeadStaysHead():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(303, "/a")).
         oFake:Enqueue(Ok("x")).
@@ -106,8 +106,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void Redirect307And308KeepMethodAndBody():
-        define variable oFake as FakeTransport no-undo.
-        define variable cSent as character     no-undo.
+        var FakeTransport oFake.
+        var character cSent.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(307, "/again")).
         oFake:Enqueue(Redirect(308, "/and-again")).
@@ -122,8 +122,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void CrossOriginRedirectDropsCredentialsAndUsesANewConnection():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Redirect(302, "http://other.example.org:8081/x")).
@@ -143,8 +143,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void CrossOriginRedirectDropsApiKeyHeadersAndDefaultHeaderCredentials():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Redirect(302, "http://other.example.org/x")).
@@ -159,7 +159,7 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test(expected="Gallop.Http.Errors.InvalidUrlError").
     method public void RedirectLocationWithALineBreakIsRefusedNotInjected():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(302, "/x" + chr(10) + "X-Injected: 1")).
         oClient:Execute(RequestBuilder:Get("http://example.com/"):Build()).
@@ -167,7 +167,7 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void SameOriginRedirectKeepsCredentials():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(302, "/next")).
         oFake:Enqueue(Ok("y")).
@@ -177,8 +177,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test(expected="Gallop.Http.Errors.TooManyRedirectsError").
     method public void RedirectLoopStopsAtMaxRedirects():
-        define variable oFake as FakeTransport no-undo.
-        define variable i     as integer       no-undo.
+        var FakeTransport oFake.
+        var integer i.
         oFake = oNet:Add().
         do i = 1 to 20:
             oFake:Enqueue(Redirect(302, "/loop")).
@@ -189,8 +189,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void ExactlyMaxRedirectsIsAllowed():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(302, "/1")).
         oFake:Enqueue(Redirect(302, "/2")).
@@ -202,8 +202,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void FollowRedirectsCanBeSwitchedOff():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(302, "/elsewhere")).
         oClient:FollowRedirects = false.
@@ -214,8 +214,8 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void RedirectWithoutLocationIsReturnedAsIs():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 302 Found" + cCrLf + "Content-Length: 0" + cCrLf + cCrLf).
         oResp = oClient:Execute(RequestBuilder:Get("http://example.com/"):Build()).
@@ -224,7 +224,7 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test.
     method public void NotModifiedAndMultipleChoicesAreNotFollowed():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(300, "/x")).
         oFake:Enqueue("HTTP/1.1 304 Not Modified" + cCrLf + "Location: /y" + cCrLf + cCrLf).
@@ -234,7 +234,7 @@ class Gallop.Http.ClientRedirectTest:
 
     @Test(expected="Gallop.Http.Errors.InvalidUrlError").
     method public void UnsupportedRedirectTargetSchemeIsAnError():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Redirect(302, "ftp://example.com/file")).
         oClient:Execute(RequestBuilder:Get("http://example.com/"):Build()).

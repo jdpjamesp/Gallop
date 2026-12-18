@@ -7,7 +7,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.Cookies.CookieJarTest:
 
-    define private variable oJar as CookieJar no-undo.
+    var private CookieJar oJar.
 
     @Setup.
     method public void Setup():
@@ -17,8 +17,7 @@ class Gallop.Http.Cookies.CookieJarTest:
 
     /* store each Set-Cookie value as a separate response header */
     method private void Receive(pcUrl as character, pcSetCookie as character):
-        define variable oHeaders as HeaderCollection no-undo.
-        oHeaders = new HeaderCollection().
+        var HeaderCollection oHeaders = new HeaderCollection().
         oHeaders:Add("Set-Cookie", pcSetCookie).
         oJar:Store(Url:Parse(pcUrl), oHeaders).
     end method.
@@ -174,8 +173,7 @@ class Gallop.Http.Cookies.CookieJarTest:
 
     @Test.
     method public void MultipleCookiesAreJoinedWithSemicolons():
-        define variable oHeaders as HeaderCollection no-undo.
-        oHeaders = new HeaderCollection().
+        var HeaderCollection oHeaders = new HeaderCollection().
         oHeaders:Add("Set-Cookie", "a=1").
         oHeaders:Add("Set-Cookie", "b=2; Expires=Wed, 01 Jan 2031 00:00:00 GMT").   /* comma inside the date */
         oHeaders:Add("Set-Cookie", "c=3; HttpOnly; SameSite=Lax").
@@ -201,7 +199,7 @@ class Gallop.Http.Cookies.CookieJarTest:
 
     @Test.
     method public void CookiesOverTheCapEvictTheOldest():
-        define variable i as integer no-undo.
+        var integer i.
         oJar:MaxCookies = 5.
         do i = 1 to 8:
             Receive("http://example.com/", "c" + string(i) + "=v").

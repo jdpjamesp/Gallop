@@ -18,7 +18,7 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
         field isHex as logical
         index idx is primary unique seq.
 
-    define private variable iNextSeq as integer no-undo initial 1.
+    var private integer iNextSeq = 1.
 
     define public property Sent       as ByteBuffer no-undo get. private set.
     define public property Host       as character  no-undo get. private set.
@@ -88,7 +88,7 @@ class Gallop.Http.Support.FakeTransport implements ISocketTransport, ITransportF
     end method.
 
     method public int64 Read(pmBuffer as memptr, piMaxBytes as int64):
-        define variable iTake as int64 no-undo.
+        var int64 iTake.
         ReadCount = ReadCount + 1.
         if ReadDelaySeconds > 0 then pause ReadDelaySeconds no-message.
         find first ttChunk no-error.

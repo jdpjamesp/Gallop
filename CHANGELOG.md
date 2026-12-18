@@ -5,6 +5,10 @@ All notable changes to Gallop are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-18
+- Source and tooling only; library behaviour is unchanged. Code style: `var` statements replace `define variable`, with objects initialised in the `var` where possible; unused variables removed.
+- Every `_progres` call in the scripts, docs and benchmarks now passes `-q` (quick request). Benchmarks re-measured with it: the stock `OpenEdge.Net` client is about 10x faster than previously reported (Gallop is still roughly 15-40x faster from 1 MB up). README tables updated for Windows and Linux.
+
 ## [0.1.1] - 2026-12-17
 - Fixed: compiling Gallop from source failed with "X is ambiguous with table1.x and table2.x" (72) when the session had a database
   connected whose schema has a field named like a Gallop class (`url`, `version`, ...), because a bare `Class:Member` is resolved to a

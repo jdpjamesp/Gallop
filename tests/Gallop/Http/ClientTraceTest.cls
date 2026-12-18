@@ -11,10 +11,10 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientTraceTest:
 
-    define private variable cCrLf   as character         no-undo.
-    define private variable oNet    as FakeNetwork       no-undo.
-    define private variable oClient as Client            no-undo.
-    define private variable oTrace  as MemoryTraceWriter no-undo.
+    var private character cCrLf.
+    var private FakeNetwork oNet.
+    var private Client oClient.
+    var private MemoryTraceWriter oTrace.
 
     @Setup.
     method public void Setup():
@@ -35,7 +35,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void NothingIsTracedWhenNoWriterIsSet():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("x")).
         oClient:Trace = ?.
@@ -45,7 +45,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void RequestLineAndHeadersAreTraced():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("x")).
         oClient:Execute(RequestBuilder:Get("http://example.com/a?x=1"):Header("X-Custom", "v1"):Build()).
@@ -55,7 +55,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void SecretQueryParametersAreMaskedInTheTrace():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("x")).
         oClient:Execute(RequestBuilder:Get("http://example.com/a?page=2&api_key=SECRET123&Token=T0K3N"):Build()).
@@ -67,7 +67,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void SecretsAreRedactedInRequestAndResponseHeaders():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Set-Cookie: session=topsecret" + cCrLf + "Content-Length: 0" + cCrLf + cCrLf).
         oClient:Execute(RequestBuilder:Get("http://example.com/")
@@ -87,7 +87,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void ExtraHeadersCanBeAddedToTheRedactionList():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("x")).
         oClient:RedactedHeaders = oClient:RedactedHeaders + ",X-Internal-Token".
@@ -98,7 +98,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void ResponseStatusAndHeadersAreTraced():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("hello")).
         Get("http://example.com/").
@@ -108,7 +108,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void ConnectionReuseIsTraced():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("1")).
         oFake:Enqueue(Ok("2")).
@@ -120,7 +120,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void SummaryHasTimingAndByteCounts():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("hello")).
         Get("http://example.com/").
@@ -131,8 +131,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void RedirectHopsAreTraced():
-        define variable oF1 as FakeTransport no-undo.
-        define variable oF2 as FakeTransport no-undo.
+        var FakeTransport oF1.
         oF1 = oNet:Add().
         oF1:Enqueue("HTTP/1.1 302 Found" + cCrLf + "Location: /next" + cCrLf + "Content-Length: 0" + cCrLf + cCrLf).
         oF1:Enqueue(Ok("y")).
@@ -142,7 +141,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void DecodingIsTraced():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Encoding: gzip" + cCrLf + "Content-Length: 29" + cCrLf + cCrLf).
         oFake:EnqueueHex("1F8B08000000000002FFCB48CDC9C957C8C04E0200F6D253381D000000").
@@ -152,7 +151,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void BodiesAreNotTracedByDefault():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("response-body-text")).
         oClient:Execute(RequestBuilder:Post("http://example.com/"):Body("request-body-text", "text/plain"):Build()).
@@ -162,7 +161,7 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void BodiesCanBeTracedAndAreCapped():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("response-body-text")).
         oClient:TraceBodies = true.
@@ -176,8 +175,8 @@ class Gallop.Http.ClientTraceTest:
 
     @Test.
     method public void FailuresAreTracedAndStillRaised():
-        define variable oFake   as FakeTransport no-undo.
-        define variable lThrown as logical       no-undo.
+        var FakeTransport oFake.
+        var logical lThrown.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 50" + cCrLf + cCrLf + "short").
         do on error undo, leave:

@@ -11,9 +11,9 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientBodyTest:
 
-    define private variable cCrLf   as character   no-undo.
-    define private variable oNet    as FakeNetwork no-undo.
-    define private variable oClient as Client      no-undo.
+    var private character cCrLf.
+    var private FakeNetwork oNet.
+    var private Client oClient.
 
     @Setup.
     method public void Setup():
@@ -28,17 +28,16 @@ class Gallop.Http.ClientBodyTest:
     end method.
 
     method private MultipartBody UploadForm():
-        define variable oMp as MultipartBody no-undo.
-        oMp = new MultipartBody().
+        var MultipartBody oMp = new MultipartBody().
         oMp:AddField("alpha", "0123456789012345678901234567890123456789").
         return oMp.
     end method.
 
     @Test.
     method public void StreamedBodyIsSentWholeAfterTheHead():
-        define variable oFake as FakeTransport no-undo.
-        define variable oMp   as MultipartBody no-undo.
-        define variable cSent as character     no-undo.
+        var FakeTransport oFake.
+        var MultipartBody oMp.
+        var character cSent.
         oFake = oNet:Add().
         oFake:Enqueue(Ok()).
         oMp = UploadForm().
@@ -52,9 +51,9 @@ class Gallop.Http.ClientBodyTest:
 
     @Test.
     method public void Redirect307ReplaysTheStreamedBody():
-        define variable oA  as FakeTransport no-undo.
-        define variable oB  as FakeTransport no-undo.
-        define variable oMp as MultipartBody no-undo.
+        var FakeTransport oA.
+        var FakeTransport oB.
+        var MultipartBody oMp.
         oA = oNet:Add().
         oB = oNet:Add().
         oA:Enqueue("HTTP/1.1 307 Temporary Redirect" + cCrLf + "Location: /two" + cCrLf + "Content-Length: 0" + cCrLf + "Connection: close" + cCrLf + cCrLf).
@@ -68,9 +67,9 @@ class Gallop.Http.ClientBodyTest:
 
     @Test.
     method public void Redirect303DropsTheStreamedBodyAndItsLength():
-        define variable oA  as FakeTransport no-undo.
-        define variable oB  as FakeTransport no-undo.
-        define variable cB  as character     no-undo.
+        var FakeTransport oA.
+        var FakeTransport oB.
+        var character cB.
         oA = oNet:Add().
         oB = oNet:Add().
         oA:Enqueue("HTTP/1.1 303 See Other" + cCrLf + "Location: /done" + cCrLf + "Content-Length: 0" + cCrLf + "Connection: close" + cCrLf + cCrLf).
@@ -84,8 +83,8 @@ class Gallop.Http.ClientBodyTest:
 
     @Test.
     method public void ZeroLengthFileSendsContentLengthZeroForPut():
-        define variable oFake as FakeTransport no-undo.
-        define variable cPath as character     no-undo.
+        var FakeTransport oFake.
+        var character cPath.
         oFake = oNet:Add().
         oFake:Enqueue(Ok()).
         cPath = session:temp-directory + "gallop-empty.bin".

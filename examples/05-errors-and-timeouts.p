@@ -7,10 +7,9 @@ using Gallop.Http.Errors.DecompressionError.
 using Gallop.Http.Errors.TimeoutError.
 using Gallop.Http.Errors.TlsError.
 
-define variable oClient as Client   no-undo.
-define variable oResp   as Response no-undo.
+var Client oClient = new Client().
+var Response oResp.
 
-oClient = new Client().
 oClient:ConnectTimeout = 5000.      /* ms, includes the TLS handshake */
 oClient:ReadTimeout    = 3.         /* seconds of silence */
 oClient:TotalTimeout   = 10.        /* whole call, redirects included */

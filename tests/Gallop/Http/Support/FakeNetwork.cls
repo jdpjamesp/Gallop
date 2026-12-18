@@ -12,13 +12,12 @@ class Gallop.Http.Support.FakeNetwork implements ITransportFactory:
         field fake as Progress.Lang.Object
         index idx is primary unique seq.
 
-    define private variable iNextSeq as integer no-undo initial 1.
+    var private integer iNextSeq = 1.
 
     define public property CreatedCount as integer no-undo get. private set.
 
     method public FakeTransport Add():
-        define variable oFake as FakeTransport no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
         create ttFake.
         assign ttFake.seq  = iNextSeq
                ttFake.fake = oFake

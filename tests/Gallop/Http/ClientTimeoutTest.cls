@@ -9,9 +9,9 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientTimeoutTest:
 
-    define private variable cCrLf   as character   no-undo.
-    define private variable oNet    as FakeNetwork no-undo.
-    define private variable oClient as Client      no-undo.
+    var private character cCrLf.
+    var private FakeNetwork oNet.
+    var private Client oClient.
 
     @Setup.
     method public void Setup():
@@ -26,7 +26,7 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test.
     method public void ReadTimeoutDefaultsToThirtySecondsAndIsPassedToTheTransport():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("a")).
         Assert:Equals(30, oClient:ReadTimeout).
@@ -36,7 +36,7 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test.
     method public void ConfiguredReadTimeoutReachesTheTransport():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("a")).
         oClient:ReadTimeout = 7.
@@ -46,7 +46,7 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test.
     method public void ZeroReadTimeoutMeansNoLimit():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("a")).
         oClient:ReadTimeout = 0.
@@ -56,7 +56,7 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test(expected="Gallop.Http.Errors.TimeoutError").
     method public void TransportReadTimeoutSurfacesAsTimeoutError():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 10" + cCrLf + cCrLf + "12345").
         oFake:EnqueueTimeout().
@@ -65,7 +65,7 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test.
     method public void TimedOutConnectionIsClosedAndNeverPooled():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:EnqueueTimeout().
         do on error undo, leave:
@@ -80,9 +80,9 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test.
     method public void TimeoutIsNotRetriedOnAnotherConnection():
-        define variable oF1       as FakeTransport no-undo.
-        define variable oF2       as FakeTransport no-undo.
-        define variable lTimedOut as logical       no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var logical lTimedOut.
         oF1 = oNet:Add().
         oF2 = oNet:Add().
         oF1:Enqueue(Ok("first")).
@@ -101,8 +101,8 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test(expected="Gallop.Http.Errors.TimeoutError").
     method public void TotalTimeoutStopsASlowTrickle():
-        define variable oFake as FakeTransport no-undo.
-        define variable i     as integer       no-undo.
+        var FakeTransport oFake.
+        var integer i.
         oFake = oNet:Add().
         oFake:ReadDelaySeconds = 0.4.
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 20" + cCrLf + cCrLf).
@@ -115,7 +115,7 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test.
     method public void TotalTimeoutCapsThePerReadTimeout():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = oNet:Add().
         oFake:Enqueue(Ok("a")).
         oClient:ReadTimeout = 30.
@@ -126,9 +126,9 @@ class Gallop.Http.ClientTimeoutTest:
 
     @Test.
     method public void TotalTimeoutAlsoCoversRedirectChains():
-        define variable oFake     as FakeTransport no-undo.
-        define variable i         as integer       no-undo.
-        define variable lTimedOut as logical       no-undo.
+        var FakeTransport oFake.
+        var integer i.
+        var logical lTimedOut.
         oFake = oNet:Add().
         oFake:ReadDelaySeconds = 0.6.
         do i = 1 to 6:

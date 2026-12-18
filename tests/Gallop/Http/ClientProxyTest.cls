@@ -10,10 +10,10 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientProxyTest:
 
-    define private variable cCrLf   as character   no-undo.
-    define private variable oNet    as FakeNetwork no-undo.
-    define private variable oClient as Client      no-undo.
-    define private variable oFake   as FakeTransport no-undo.
+    var private character cCrLf.
+    var private FakeNetwork oNet.
+    var private Client oClient.
+    var private FakeTransport oFake.
 
     @Setup.
     method public void Setup():
@@ -37,8 +37,7 @@ class Gallop.Http.ClientProxyTest:
 
     @Test.
     method public void ProxyCredentialsAreSentAsProxyAuthorization():
-        define variable oP as ProxyOptions no-undo.
-        oP = new ProxyOptions("proxy.corp", 3128).
+        var ProxyOptions oP = new ProxyOptions("proxy.corp", 3128).
         oP:UserName = "Aladdin".
         oP:Password = "open sesame".
         oClient:Proxy = oP.
@@ -48,8 +47,7 @@ class Gallop.Http.ClientProxyTest:
 
     @Test.
     method public void BypassedHostsConnectDirectlyAndGetNoProxyHeaders():
-        define variable oP as ProxyOptions no-undo.
-        oP = new ProxyOptions("proxy.corp", 3128).
+        var ProxyOptions oP = new ProxyOptions("proxy.corp", 3128).
         oP:UserName = "u".
         oP:Password = "p".
         oP:NoProxy = "example.com".
@@ -63,7 +61,7 @@ class Gallop.Http.ClientProxyTest:
 
     @Test.
     method public void HttpsThroughAProxyIsRefusedWithAnExplanation():
-        define variable lCaught as logical no-undo.
+        var logical lCaught.
         oClient:Proxy = new ProxyOptions("proxy.corp", 3128).
         oClient:Execute(RequestBuilder:Get("https://example.com/"):Build()).
         catch e as ConnectError:
@@ -79,8 +77,7 @@ class Gallop.Http.ClientProxyTest:
 
     @Test.
     method public void HttpsToABypassedHostStillWorksWhileAProxyIsConfigured():
-        define variable oP as ProxyOptions no-undo.
-        oP = new ProxyOptions("proxy.corp", 3128).
+        var ProxyOptions oP = new ProxyOptions("proxy.corp", 3128).
         oP:NoProxy = "secure.example.com".
         oClient:Proxy = oP.
         oClient:Execute(RequestBuilder:Get("https://secure.example.com/"):Build()).
@@ -90,8 +87,8 @@ class Gallop.Http.ClientProxyTest:
 
     @Test.
     method public void ProxyAuthorizationNeverLeaksOnRedirectToAnotherHost():
-        define variable oB  as FakeTransport no-undo.
-        define variable oP  as ProxyOptions  no-undo.
+        var FakeTransport oB.
+        var ProxyOptions oP.
         oFake = oNet:Add().      /* discard setup's expectations: use fresh network */
         oNet    = new FakeNetwork().
         oClient = new Client(oNet).

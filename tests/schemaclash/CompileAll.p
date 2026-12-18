@@ -1,6 +1,6 @@
 /* Compiles every .cls under src/ (the shipped library) with the clash database connected; any failure is printed. */
-define variable iFail as integer no-undo.
-define variable iOk   as integer no-undo.
+var integer iFail.
+var integer iOk.
 propath = "src," + propath.
 run Walk("src").
 message "compiled" iOk "failed" iFail.
@@ -8,9 +8,9 @@ if iFail > 0 then quit.
 
 procedure Walk:
     define input parameter pcDir as character no-undo.
-    define variable cName as character no-undo.
-    define variable cFull as character no-undo.
-    define variable cAttr as character no-undo.
+    var character cName.
+    var character cFull.
+    var character cAttr.
     input from os-dir(pcDir).
     repeat:
         import cName cFull cAttr.

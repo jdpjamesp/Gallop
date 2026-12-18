@@ -15,8 +15,8 @@ else
 fi
 export MSYS_NO_PATHCONV=1
 $PY tests/schemaclash/make_df.py names "$DB/names.txt"
-"$DLC/bin/_progres" -b -T "$(eval "$W")/ablunit" -p tests/schemaclash/FilterNames.p -param "$ABS/names.txt;$ABS/ok.txt" -cpinternal utf-8 -cpstream utf-8
+"$DLC/bin/_progres" -b -q -T "$(eval "$W")/ablunit" -p tests/schemaclash/FilterNames.p -param "$ABS/names.txt;$ABS/ok.txt" -cpinternal utf-8 -cpstream utf-8
 $PY tests/schemaclash/make_df.py df "$DB/clash.df" "$DB/ok.txt"
-"$DLC/bin/_progres" -b -db "$ABS/clash" -1 -T "$(eval "$W")/ablunit" -p tests/schemaclash/LoadDf.p -param "$ABS/clash.df" -cpinternal utf-8 -cpstream utf-8
+"$DLC/bin/_progres" -b -q -db "$ABS/clash" -1 -T "$(eval "$W")/ablunit" -p tests/schemaclash/LoadDf.p -param "$ABS/clash.df" -cpinternal utf-8 -cpstream utf-8
 [ -f clash.e ] && { echo "schema load reported errors:"; head -20 clash.e; rm -f clash.e; exit 1; }
-"$DLC/bin/_progres" -b -db "$ABS/clash" -1 -T "$(eval "$W")/ablunit" -p tests/schemaclash/CompileAll.p -cpinternal utf-8 -cpstream utf-8
+"$DLC/bin/_progres" -b -q -db "$ABS/clash" -1 -T "$(eval "$W")/ablunit" -p tests/schemaclash/CompileAll.p -cpinternal utf-8 -cpstream utf-8

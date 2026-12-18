@@ -3,9 +3,9 @@ using Gallop.Http.Client.
 using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 
-define variable oClient as Client   no-undo.
-define variable oResp   as Response no-undo.
-define variable cTarget as character no-undo.
+var Client oClient.
+var Response oResp.
+var character cTarget.
 
 cTarget = session:temp-directory + "gallop-example-download.bin".
 oClient = new Client().

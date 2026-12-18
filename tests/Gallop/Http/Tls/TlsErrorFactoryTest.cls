@@ -18,7 +18,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void UnknownIssuerIsAnUntrustedCertificateWithTheMissingFileName():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("example.com", 443,
                    Raw("-54:  unable to get local issuer certificate: for ee64a828.0 in C:\\Progress\\OpenEdge\\certs")).
         Assert:IsTrue(type-of(oErr, UntrustedCertificateError)).
@@ -32,7 +32,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void SelfSignedCertificateIsUntrusted():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("localhost", 8449, Raw("-54:  self-signed certificate: for ce275665.0 in C:/store")).
         Assert:IsTrue(type-of(oErr, UntrustedCertificateError)).
         Assert:Equals("ce275665.0", cast(oErr, UntrustedCertificateError):IssuerFile).
@@ -41,7 +41,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void ExpiredCertificateIsDistinguishedFromUntrusted():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("localhost", 8447, Raw("-54:  certificate has expired: for eb6902af.0 in C:/store")).
         Assert:IsTrue(type-of(oErr, ExpiredCertificateError)).
         Assert:IsFalse(type-of(oErr, UntrustedCertificateError)).
@@ -56,7 +56,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void HostnameMismatchCarriesBothNames():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("localhost", 8448,
                    Raw("-55:  CONNECT HostName: (localhost) does not match Certificate's CN(notlocalhost) and SAN(notlocalhost.invalid) ")).
         Assert:IsTrue(type-of(oErr, HostnameMismatchError)).
@@ -72,7 +72,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void ProtocolVersionAlertExplainsTheTls12And13Limit():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("legacy.example.com", 443, Raw("167773230:  SSL routines")).
         Assert:IsTrue(type-of(oErr, TlsProtocolError)).
         Assert:IsTrue(index(oErr:GetMessage(1), "TLS 1.2") > 0).
@@ -86,7 +86,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void HandshakeFailureMentionsSniAndClientCertificates():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("h", 1, Raw("167773200:  SSL routines")).
         Assert:IsTrue(type-of(oErr, TlsProtocolError)).
         Assert:IsTrue(index(oErr:GetMessage(1), "client certificate") > 0).
@@ -94,7 +94,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void WrongVersionNumberMeansThePortIsNotSpeakingTls():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("h", 80, Raw("167772427:  SSL routines")).
         Assert:IsTrue(type-of(oErr, TlsProtocolError)).
         Assert:IsTrue(index(oErr:GetMessage(1), "not speaking TLS") > 0).
@@ -102,7 +102,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void UnrecognisedFailuresStillBecomeATlsErrorKeepingTheOriginalText():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("h", 1, "Something we have never seen (9318)").
         Assert:IsTrue(type-of(oErr, TlsError)).
         Assert:Equals("Something we have never seen (9318)", oErr:OpenEdgeMessage).
@@ -111,7 +111,7 @@ class Gallop.Http.Tls.TlsErrorFactoryTest:
 
     @Test.
     method public void HostAndPortAreExposedOnTheError():
-        define variable oErr as TlsError no-undo.
+        var TlsError oErr.
         oErr = TlsErrorFactory:From("api.example.com", 8443, Raw("167773200:  SSL routines")).
         Assert:Equals("api.example.com", oErr:Host).
         Assert:Equals(8443, oErr:Port).

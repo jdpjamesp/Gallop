@@ -2,8 +2,7 @@
 
 Set `Client:Trace` to a writer and Gallop logs what it does. Unset (the default) means no tracing and no cost.
 
-    define variable oClient as Gallop.Http.Client no-undo.
-    oClient = new Gallop.Http.Client().
+    var Gallop.Http.Client oClient = new Gallop.Http.Client().
     oClient:Trace = new Gallop.Http.Trace.FileTraceWriter("gallop-trace.log").
 
 Ready-made writers (`Gallop.Http.Trace`): `LogManagerTraceWriter` (OpenEdge log via `LOG-MANAGER:WRITE-MESSAGE`, so it

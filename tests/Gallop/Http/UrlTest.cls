@@ -7,7 +7,7 @@ class Gallop.Http.UrlTest:
 
     @Test.
     method public void ParsesFullUrl():
-        define variable oUrl as Url no-undo.
+        var Url oUrl.
         oUrl = Url:Parse("http://example.com:8080/a/b?x=1&y=2#frag").
         Assert:Equals("http", oUrl:Scheme).
         Assert:Equals("example.com", oUrl:Host).
@@ -17,7 +17,7 @@ class Gallop.Http.UrlTest:
 
     @Test.
     method public void DefaultsPortAndPath():
-        define variable oUrl as Url no-undo.
+        var Url oUrl.
         oUrl = Url:Parse("http://example.com").
         Assert:Equals(80, oUrl:Port).
         Assert:Equals("/", oUrl:PathAndQuery).
@@ -31,7 +31,7 @@ class Gallop.Http.UrlTest:
 
     @Test.
     method public void QueryWithoutPathGetsSlash():
-        define variable oUrl as Url no-undo.
+        var Url oUrl.
         oUrl = Url:Parse("http://example.com?q=1").
         Assert:Equals("/?q=1", oUrl:PathAndQuery).
     end method.
@@ -45,7 +45,7 @@ class Gallop.Http.UrlTest:
 
     @Test.
     method public void ParsesIpv6Literal():
-        define variable oUrl as Url no-undo.
+        var Url oUrl.
         oUrl = Url:Parse("http://[::1]:9000/x").
         Assert:Equals("::1", oUrl:Host).
         Assert:Equals(9000, oUrl:Port).
@@ -88,7 +88,7 @@ class Gallop.Http.UrlTest:
     end method.
 
     method private character Resolved(pcBase as character, pcRef as character):
-        define variable oUrl as Url no-undo.
+        var Url oUrl.
         oUrl = Url:Parse(pcBase):Resolve(pcRef).
         return oUrl:Scheme + "://" + oUrl:HostHeader + oUrl:PathAndQuery.
     end method.
@@ -139,7 +139,7 @@ class Gallop.Http.UrlTest:
 
     @Test.
     method public void SameOriginComparesSchemeHostAndPort():
-        define variable oUrl as Url no-undo.
+        var Url oUrl.
         oUrl = Url:Parse("http://a.com/x").
         Assert:IsTrue(oUrl:IsSameOrigin(Url:Parse("http://A.com:80/y"))).
         Assert:IsFalse(oUrl:IsSameOrigin(Url:Parse("https://a.com/x"))).

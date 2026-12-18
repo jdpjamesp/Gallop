@@ -14,7 +14,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.RequestBuilder:
 
-    define private variable oRequest as Request no-undo.
+    var private Request oRequest.
 
     constructor private RequestBuilder(pcMethod as character, pcUrl as character):
         oRequest = new Request(pcMethod, Gallop.Http.Url:Parse(pcUrl)).
@@ -56,8 +56,7 @@ class Gallop.Http.RequestBuilder:
 
     /* Text body, sent UTF-8 encoded. */
     method public RequestBuilder Body(plcText as longchar, pcContentType as character):
-        define variable oBuf as ByteBuffer no-undo.
-        oBuf = new ByteBuffer().
+        var ByteBuffer oBuf = new ByteBuffer().
         oBuf:AppendLongchar(plcText, "utf-8").
         return Body(oBuf, pcContentType).
     end method.
@@ -77,8 +76,8 @@ class Gallop.Http.RequestBuilder:
 
     /* Authorization: Basic base64(user:password), credentials UTF-8 encoded. */
     method public RequestBuilder Basic(pcUser as character, pcPassword as character):
-        define variable mRaw as memptr   no-undo.
-        define variable lcIn as longchar no-undo.
+        var memptr mRaw.
+        var longchar lcIn.
         do on error undo, throw:
             lcIn = pcUser + ":" + pcPassword.
             copy-lob from lcIn to mRaw convert target codepage "utf-8".
@@ -97,7 +96,7 @@ class Gallop.Http.RequestBuilder:
 
     /* JSON text body (Content-Type application/json unless you set one). */
     method public RequestBuilder Json(poJson as JsonConstruct):
-        define variable lcText as longchar no-undo.
+        var longchar lcText.
         if type-of(poJson, Progress.Json.ObjectModel.JsonObject) then
             cast(poJson, Progress.Json.ObjectModel.JsonObject):Write(lcText, false).
         else
@@ -120,8 +119,7 @@ class Gallop.Http.RequestBuilder:
 
     /* Streams a file from disk as the whole body. */
     method public RequestBuilder File(pcPath as character, pcContentType as character):
-        define variable oFile as FileBody no-undo.
-        oFile = new FileBody(pcPath, pcContentType).
+        var FileBody oFile = new FileBody(pcPath, pcContentType).
         return Source(oFile).
     end method.
 

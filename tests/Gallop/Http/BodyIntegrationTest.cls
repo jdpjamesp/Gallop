@@ -12,8 +12,8 @@ block-level on error undo, throw.
 
 class Gallop.Http.BodyIntegrationTest:
 
-    define private variable cBase as character no-undo.
-    define private variable cDir  as character no-undo.
+    var private character cBase.
+    var private character cDir.
 
     constructor public BodyIntegrationTest():
         cBase = os-getenv("GALLOP_TEST_SERVER").
@@ -22,18 +22,17 @@ class Gallop.Http.BodyIntegrationTest:
     end constructor.
 
     method private JsonObject Exchange(poBuilder as RequestBuilder):
-        define variable oClient as Client   no-undo.
-        define variable oResp   as Response no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var Response oResp.
         oResp = oClient:Execute(poBuilder:Build()).
         Assert:Equals(200, oResp:StatusCode).
         return cast(oResp:AsJson(), JsonObject).
     end method.
 
     method private character BigFile(pcName as character, piKb as integer):
-        define variable cPath as character no-undo.
-        define variable cLine as character no-undo.
-        define variable i     as integer   no-undo.
+        var character cPath.
+        var character cLine.
+        var integer i.
         cPath = cDir + pcName.
         cLine = fill("abcdefghij", 100).                 /* 1000 bytes */
         output to value(cPath).
@@ -45,7 +44,7 @@ class Gallop.Http.BodyIntegrationTest:
     end method.
 
     method private character Sha(pcPath as character):
-        define variable mAll as memptr no-undo.
+        var memptr mAll.
         do on error undo, throw:
             copy-lob from file pcPath to mAll.
             return lower(string(hex-encode(message-digest("SHA-256", mAll)))).
@@ -57,8 +56,8 @@ class Gallop.Http.BodyIntegrationTest:
 
     @Test.
     method public void LargeFileUploadStreamsIntact():
-        define variable cPath as character  no-undo.
-        define variable oJson as JsonObject no-undo.
+        var character cPath.
+        var JsonObject oJson.
         cPath = BigFile("gallop-up1.bin", 3000).
         oJson = Exchange(RequestBuilder:Put(cBase + "/digest"):File(cPath, "application/octet-stream")).
         Assert:Equals(3000000, oJson:GetInt64("length")).
@@ -69,9 +68,9 @@ class Gallop.Http.BodyIntegrationTest:
 
     @Test.
     method public void MultipartUploadSendsExactlyTheAnnouncedBytes():
-        define variable cPath as character     no-undo.
-        define variable oMp   as MultipartBody no-undo.
-        define variable oJson as JsonObject    no-undo.
+        var character cPath.
+        var MultipartBody oMp.
+        var JsonObject oJson.
         cPath = BigFile("gallop-up2.bin", 700).
         oMp = new MultipartBody().
         oMp:AddField("title", "caf" + chr(233)).
@@ -85,9 +84,8 @@ class Gallop.Http.BodyIntegrationTest:
 
     @Test.
     method public void JsonPostArrivesAsJson():
-        define variable oBody as JsonObject no-undo.
-        define variable oJson as JsonObject no-undo.
-        oBody = new JsonObject().
+        var JsonObject oBody = new JsonObject().
+        var JsonObject oJson.
         oBody:Add("k", "v").
         oJson = Exchange(RequestBuilder:Post(cBase + "/echo"):Json(oBody)).
         Assert:Equals('~{"k":"v"~}', oJson:GetCharacter("body")).
@@ -96,9 +94,8 @@ class Gallop.Http.BodyIntegrationTest:
 
     @Test.
     method public void FormPostArrivesUrlEncoded():
-        define variable oForm as FormData   no-undo.
-        define variable oJson as JsonObject no-undo.
-        oForm = new FormData().
+        var FormData oForm = new FormData().
+        var JsonObject oJson.
         oForm:Add("a", "x y").
         oForm:Add("b", "1&2").
         oJson = Exchange(RequestBuilder:Post(cBase + "/echo"):Form(oForm)).
@@ -107,7 +104,7 @@ class Gallop.Http.BodyIntegrationTest:
 
     @Test.
     method public void BasicAndBearerAuthHeadersArrive():
-        define variable oJson as JsonObject no-undo.
+        var JsonObject oJson.
         oJson = Exchange(RequestBuilder:Get(cBase + "/echo"):Basic("Aladdin", "open sesame")).
         Assert:Equals("Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==", oJson:GetJsonObject("headers"):GetCharacter("Authorization")).
         oJson = Exchange(RequestBuilder:Get(cBase + "/echo"):Bearer("tok.en")).
@@ -116,7 +113,7 @@ class Gallop.Http.BodyIntegrationTest:
 
     @Test.
     method public void QueryParametersArriveEncoded():
-        define variable oJson as JsonObject no-undo.
+        var JsonObject oJson.
         oJson = Exchange(RequestBuilder:Get(cBase + "/echo"):Query("q", "a b&c"):Query("n", "1")).
         Assert:Equals("/echo?q=a%20b%26c&n=1", oJson:GetCharacter("path")).
     end method.
@@ -125,8 +122,8 @@ class Gallop.Http.BodyIntegrationTest:
 
     @Test.
     method public void EveryRequestHeaderTheCallerSetsArrives():
-        define variable oJson as JsonObject no-undo.
-        define variable oHdr  as JsonObject no-undo.
+        var JsonObject oJson.
+        var JsonObject oHdr.
         oJson = Exchange(RequestBuilder:Get(cBase + "/echo")
                        :Header("X-One", "1"):Header("x-lower", "2"):Header("X-Trace-Id", "abc-123")
                        :Header("Accept", "application/json"):Header("Accept-Language", "en-GB")
@@ -146,11 +143,10 @@ class Gallop.Http.BodyIntegrationTest:
 
     @Test.
     method public void RepeatedAndOddResponseHeadersAllReachTheCaller():
-        define variable oResp   as Response no-undo.
-        define variable i       as integer  no-undo.
-        define variable iCookie as integer  no-undo.
-        define variable iMulti  as integer  no-undo.
-        oResp = new Client():Execute(RequestBuilder:Get(cBase + "/dup-headers"):Build()).
+        var Response oResp = new Client():Execute(RequestBuilder:Get(cBase + "/dup-headers"):Build()).
+        var integer i.
+        var integer iCookie.
+        var integer iMulti.
         do i = 1 to oResp:Headers:Count:
             if oResp:Headers:NameAt(i) = "Set-Cookie" then iCookie = iCookie + 1.
             if oResp:Headers:NameAt(i) = "X-Multi" then iMulti = iMulti + 1.

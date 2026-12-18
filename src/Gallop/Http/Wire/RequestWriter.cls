@@ -17,8 +17,8 @@ class Gallop.Http.Wire.RequestWriter:
 
     /* plKeepAlive: leave the connection open (HTTP/1.1 default, so no Connection header is sent). */
     method public static ByteBuffer Write(poRequest as Request, plKeepAlive as logical):
-        define variable oHead as ByteBuffer no-undo.
-        define variable oOut  as ByteBuffer no-undo.
+        var ByteBuffer oHead.
+        var ByteBuffer oOut.
         oHead = Gallop.Http.Wire.RequestWriter:WriteHead(poRequest, plKeepAlive).
         if not valid-object(poRequest:Body) or poRequest:Body:Size = 0 then return oHead.
         oOut = new ByteBuffer(oHead:Size + poRequest:Body:Size).
@@ -30,12 +30,12 @@ class Gallop.Http.Wire.RequestWriter:
 
     /* Request line and headers only (the body, inline or streamed, is sent separately). */
     method public static ByteBuffer WriteHead(poRequest as Request, plKeepAlive as logical):
-        define variable oHeaders as HeaderCollection no-undo.
-        define variable cHead    as character        no-undo.
-        define variable cCrLf    as character        no-undo.
-        define variable i        as integer          no-undo.
-        define variable lBody    as logical          no-undo.
-        define variable oOut     as ByteBuffer       no-undo.
+        var HeaderCollection oHeaders.
+        var character cHead.
+        var character cCrLf.
+        var integer i.
+        var logical lBody.
+        var ByteBuffer oOut.
 
         cCrLf    = chr(13) + chr(10).
         oHeaders = poRequest:Headers.
@@ -74,7 +74,7 @@ class Gallop.Http.Wire.RequestWriter:
 
     /* RFC 9110 token: letters, digits and !#$%&'*+-.^_`|~ only, so no space or line break can reach the request line. */
     method private static character CheckedMethod(pcMethod as character):
-        define variable i as integer no-undo.
+        var integer i.
         if pcMethod = "" or pcMethod = ? then
             undo, throw new InvalidRequestError("Request method is empty").
         do i = 1 to length(pcMethod):
@@ -85,7 +85,7 @@ class Gallop.Http.Wire.RequestWriter:
     end method.
 
     method private static character CheckedName(pcName as character):
-        define variable i as integer no-undo.
+        var integer i.
         if pcName = "" or pcName = ? then
             undo, throw new InvalidRequestError("Header name is empty").
         do i = 1 to length(pcName):

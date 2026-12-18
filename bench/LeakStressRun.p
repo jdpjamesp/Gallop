@@ -2,13 +2,12 @@ using Gallop.Http.Client.
 using Gallop.Http.Response.
 using Gallop.Http.RequestBuilder.
 using Gallop.Http.ByteBuffer.
-define variable oClient as Client no-undo.
-define variable oResp as Response no-undo.
-define variable oBuf as ByteBuffer no-undo.
-define variable mData as memptr no-undo.
-define variable i as integer no-undo.
-define variable n as integer no-undo.
-define variable cLong as character no-undo.
+var Client oClient.
+var Response oResp.
+var ByteBuffer oBuf.
+var memptr mData.
+var integer i.
+var integer n.
 n = integer(session:parameter).
 oClient = new Client().
 set-size(mData) = 5000000.

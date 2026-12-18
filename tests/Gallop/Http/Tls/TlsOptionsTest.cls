@@ -5,7 +5,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.Tls.TlsOptionsTest:
 
-    define private variable oTls as TlsOptions no-undo.
+    var private TlsOptions oTls.
 
     @Setup.
     method public void Setup():
@@ -18,7 +18,7 @@ class Gallop.Http.Tls.TlsOptionsTest:
 
     @Test.
     method public void DefaultsAskForTlsWithSniAndVerification():
-        define variable cOpts as character no-undo.
+        var character cOpts.
         cOpts = oTls:ConnectOptions("api.example.com").
         Assert:IsTrue(Has(cOpts, "-ssl")).
         Assert:IsTrue(Has(cOpts, "-servername api.example.com")).
@@ -43,7 +43,7 @@ class Gallop.Http.Tls.TlsOptionsTest:
 
     @Test.
     method public void VerifyHostAndSessionReuseCanBeSwitchedOff():
-        define variable cOpts as character no-undo.
+        var character cOpts.
         oTls:VerifyHost = false.
         oTls:ReuseSession = false.
         cOpts = oTls:ConnectOptions("h").
@@ -53,7 +53,7 @@ class Gallop.Http.Tls.TlsOptionsTest:
 
     @Test.
     method public void ProtocolsCiphersAndGroupsAreForwarded():
-        define variable cOpts as character no-undo.
+        var character cOpts.
         oTls:Protocols = "tlsv1.3, TLSv1.2".
         oTls:Ciphers = "ECDHE-RSA-AES128-GCM-SHA256,ECDHE-RSA-AES256-GCM-SHA384".
         oTls:SupportedGroups = "P-256:P-384".
@@ -65,7 +65,7 @@ class Gallop.Http.Tls.TlsOptionsTest:
 
     @Test.
     method public void ClientCertificateOptionsAreForwarded():
-        define variable cOpts as character no-undo.
+        var character cOpts.
         oTls:ClientCertificate = "C:/certs/client.pem".
         oTls:ClientCertificatePassword = "s3cret".
         cOpts = oTls:ConnectOptions("h").
@@ -76,8 +76,7 @@ class Gallop.Http.Tls.TlsOptionsTest:
 
     @Test.
     method public void FingerprintDiffersWhenSettingsDiffer():
-        define variable oOther as TlsOptions no-undo.
-        oOther = new TlsOptions().
+        var TlsOptions oOther = new TlsOptions().
         Assert:Equals(oTls:Fingerprint(), oOther:Fingerprint()).
         oOther:VerifyHost = false.
         Assert:IsTrue(oTls:Fingerprint() <> oOther:Fingerprint()).

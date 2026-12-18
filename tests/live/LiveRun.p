@@ -6,28 +6,22 @@ using Gallop.Http.Response.
 using Progress.Json.ObjectModel.JsonArray.
 using Progress.Json.ObjectModel.JsonObject.
 
-define variable oClient as Client no-undo.
-define variable oResp   as Response no-undo.
-define variable iT0     as int64 no-undo.
-define variable cName   as character no-undo.
-define variable cDetail as character no-undo.
-define variable lOk     as logical no-undo.
-define variable iPass   as integer no-undo.
-define variable iFail   as integer no-undo.
-define variable cNames  as character extent no-undo.
-define variable iDays   as integer no-undo.
-define variable cDbId   as character no-undo.
-define variable cDbKey  as character no-undo.
-define variable cEva    as character no-undo initial ?.
-define variable lcXml   as longchar no-undo.
-define variable hDoc    as handle no-undo.
-define variable hRoot   as handle no-undo.
-define variable hNode   as handle no-undo.
-define variable iChild  as integer no-undo.
-define variable iStops  as integer no-undo.
-define variable dtNow   as datetime no-undo.
+var Client oClient = new Client().
+var Response oResp.
+var int64 iT0.
+var character cName.
+var character cDetail.
+var logical lOk.
+var integer iPass.
+var integer iFail.
+var character[] cNames.
+var integer iDays.
+var character cDbId.
+var character cDbKey.
+var JsonObject oJ.
+var JsonArray oArr.
+var character cId.
 
-oClient = new Client().
 oClient:DefaultHeaders:Add("User-Agent", "Gallop-live-smoke/0.1").
 oClient:DefaultHeaders:Add("Accept", "application/json").
 oClient:ReadTimeout = 30.
@@ -46,7 +40,6 @@ cName = "frankfurter latest EUR->USD,GBP,JPY".
 iT0 = etime.
 do on error undo, leave:
     oResp = oClient:Execute(RequestBuilder:Get("https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD,GBP,JPY"):Build()).
-    define variable oJ as JsonObject no-undo.
     oJ = cast(oResp:AsJson(), JsonObject).
     lOk = oResp:StatusCode = 200 and oJ:GetJsonObject("rates"):Has("USD").
     cDetail = substitute("status &1 decoded=&2 enc=&3 USD=&4", oResp:StatusCode, oResp:WasDecoded,
@@ -76,8 +69,6 @@ run Report(cName, lOk, cDetail).
 /* ---------- German public transport via the community transport.rest HAFAS API (BVG Berlin; the db.* host no longer resolves and the vbb.* host was timing out) ---------- */
 cName = "BVG station search (Alexanderplatz)".
 iT0 = etime.
-define variable oArr as JsonArray no-undo.
-define variable cId as character no-undo.
 do on error undo, leave:
     oResp = oClient:Execute(RequestBuilder:Get("https://v6.bvg.transport.rest/locations"):Query("query", "Alexanderplatz"):Query("results", "1"):Build()).
     if oResp:StatusCode <> 200 then undo, throw new Progress.Lang.AppError(substitute("HTTP &1", oResp:StatusCode), 0).

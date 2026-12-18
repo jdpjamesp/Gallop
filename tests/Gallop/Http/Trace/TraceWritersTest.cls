@@ -9,9 +9,9 @@ class Gallop.Http.Trace.TraceWritersTest:
 
     @Test.
     method public void FileWriterAppendsOneLinePerCall():
-        define variable cFile as character no-undo.
-        define variable oW    as FileTraceWriter no-undo.
-        define variable lcAll as longchar no-undo.
+        var character cFile.
+        var FileTraceWriter oW.
+        var longchar lcAll.
         cFile = session:temp-directory + "gallop-trace-test.log".
         os-delete value(cFile).
         oW = new FileTraceWriter(cFile).
@@ -25,9 +25,9 @@ class Gallop.Http.Trace.TraceWritersTest:
 
     @Test.
     method public void LogManagerWriterWritesToTheClientLog():
-        define variable cFile as character no-undo.
-        define variable oW    as LogManagerTraceWriter no-undo.
-        define variable lcAll as longchar no-undo.
+        var character cFile.
+        var LogManagerTraceWriter oW.
+        var longchar lcAll.
         cFile = session:temp-directory + "gallop-logmgr-test.log".
         os-delete value(cFile).
         assign log-manager:logfile-name   = cFile

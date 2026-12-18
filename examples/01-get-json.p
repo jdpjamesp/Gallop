@@ -4,11 +4,10 @@ using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 using Progress.Json.ObjectModel.JsonObject.
 
-define variable oClient as Client     no-undo.
-define variable oResp   as Response   no-undo.
-define variable oJson   as JsonObject no-undo.
+var Client oClient = new Client().
+var Response oResp.
+var JsonObject oJson.
 
-oClient = new Client().
 oResp = oClient:Execute(RequestBuilder:Get("https://api.frankfurter.dev/v1/latest")
                             :Query("base", "EUR"):Query("symbols", "USD,GBP"):Build()).
 

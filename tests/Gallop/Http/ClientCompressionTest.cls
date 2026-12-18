@@ -9,9 +9,9 @@ block-level on error undo, throw.
 
 class Gallop.Http.ClientCompressionTest:
 
-    define private variable cCrLf as character no-undo.
-    define private variable cGz    as character no-undo.   /* gzip of "hello hello hello hello hello" */
-    define private variable cGzBad as character no-undo.   /* same with a wrong CRC */
+    var private character cCrLf.
+    var private character cGz.   /* gzip of "hello hello hello hello hello" */
+    var private character cGzBad.   /* same with a wrong CRC */
 
     constructor public ClientCompressionTest():
         cCrLf = chr(13) + chr(10).
@@ -21,8 +21,7 @@ class Gallop.Http.ClientCompressionTest:
 
     /* A canned response whose body is the given hex bytes. */
     method private FakeTransport Reply(pcHeaders as character, pcBodyHex as character):
-        define variable oFake as FakeTransport no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + pcHeaders + "Content-Length: " + string(length(pcBodyHex) / 2) + cCrLf + cCrLf).
         oFake:EnqueueHex(pcBodyHex).
         return oFake.
@@ -30,7 +29,7 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void AcceptEncodingIsSentByDefault():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = Reply("", cGz).
         new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
         Assert:IsTrue(index(oFake:Sent:AsCharacter(), "Accept-Encoding: gzip, deflate" + cCrLf) > 0).
@@ -38,8 +37,8 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void GzipBodyIsDecodedAndHeadersAreTheDecodedView():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = Reply("Content-Encoding: gzip" + cCrLf + "X-Custom: kept" + cCrLf, cGz).
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
         Assert:Equals("hello hello hello hello hello", oResp:AsText()).
@@ -51,8 +50,8 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void RawHeadersKeepEverythingTheServerSent():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = Reply("Content-Encoding: gzip" + cCrLf + "X-Custom: kept" + cCrLf, cGz).
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
         Assert:Equals("gzip", oResp:RawHeaders:Get("content-encoding")).
@@ -62,9 +61,8 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void UncompressedResponsesAreUntouched():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 5" + cCrLf + cCrLf + "hello").
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
         Assert:IsFalse(oResp:WasDecoded).
@@ -74,17 +72,16 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void IdentityCodingIsAccepted():
-        define variable oFake as FakeTransport no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Encoding: identity" + cCrLf + "Content-Length: 5" + cCrLf + cCrLf + "hello").
         Assert:Equals("hello", new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()):AsText()).
     end method.
 
     @Test.
     method public void DecompressCanBeSwitchedOff():
-        define variable oFake   as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
-        define variable oResp   as Response      no-undo.
+        var FakeTransport oFake.
+        var Client oClient.
+        var Response oResp.
         oFake = Reply("Content-Encoding: gzip" + cCrLf, cGz).
         oClient = new Client(oFake).
         oClient:Decompress = false.
@@ -97,8 +94,8 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void ACallerSetAcceptEncodingIsRespectedAndTheBodyLeftAlone():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
+        var FakeTransport oFake.
+        var Response oResp.
         oFake = Reply("Content-Encoding: gzip" + cCrLf, cGz).
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Header("Accept-Encoding", "gzip;q=0.5"):Build()).
         Assert:IsTrue(index(oFake:Sent:AsCharacter(), "Accept-Encoding: gzip;q=0.5" + cCrLf) > 0).
@@ -109,9 +106,8 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void AnUnknownCodingIsLeftUndecoded():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Encoding: br" + cCrLf + "Content-Length: 4" + cCrLf + cCrLf + "abcd").
         oResp = new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
         Assert:IsFalse(oResp:WasDecoded).
@@ -121,9 +117,8 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void HeadResponsesWithAContentEncodingAreFine():
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response      no-undo.
-        oFake = new FakeTransport().
+        var FakeTransport oFake = new FakeTransport().
+        var Response oResp.
         oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Encoding: gzip" + cCrLf + "Content-Length: 29" + cCrLf + cCrLf).
         oResp = new Client(oFake):Execute(RequestBuilder:Head("http://example.com/"):Build()).
         Assert:Equals(0, integer(oResp:Body:Size)).
@@ -137,8 +132,8 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test.
     method public void ChecksumVerificationCanBeSwitchedOffOnTheClient():
-        define variable oFake   as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
+        var FakeTransport oFake.
+        var Client oClient.
         oFake = Reply("Content-Encoding: gzip" + cCrLf, cGzBad).
         oClient = new Client(oFake).
         oClient:VerifyChecksum = false.
@@ -148,15 +143,14 @@ class Gallop.Http.ClientCompressionTest:
 
     @Test(expected="Gallop.Http.Errors.DecodedSizeLimitError").
     method public void MaxDecodedSizeStopsBombs():
-        define variable oClient as Client no-undo.
-        oClient = new Client(Reply("Content-Encoding: gzip" + cCrLf, cGz)).
+        var Client oClient = new Client(Reply("Content-Encoding: gzip" + cCrLf, cGz)).
         oClient:MaxDecodedSize = 10.
         oClient:Execute(RequestBuilder:Get("http://example.com/"):Build()).
     end method.
 
     @Test.
     method public void ADecodingFailureStillClosesTheTransport():
-        define variable oFake as FakeTransport no-undo.
+        var FakeTransport oFake.
         oFake = Reply("Content-Encoding: gzip" + cCrLf + "Connection: close" + cCrLf, cGzBad).
         do on error undo, leave:
             new Client(oFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).

@@ -9,32 +9,32 @@ block-level on error undo, throw.
 
 class Gallop.Http.Compression.InflaterTest:
 
-    define private variable oInf as Inflater no-undo.
-    define private variable cGzHello as character no-undo.
-    define private variable cZlHello as character no-undo.
-    define private variable cRawHello as character no-undo.
-    define private variable cFixedHello as character no-undo.
-    define private variable cGzDyn as character no-undo.
-    define private variable cZlDyn as character no-undo.
-    define private variable cRawDyn as character no-undo.
-    define private variable cZlStored as character no-undo.
-    define private variable cGzRuns as character no-undo.
-    define private variable cGzMulti as character no-undo.
-    define private variable cGzPad as character no-undo.
-    define private variable cGzEmpty as character no-undo.
-    define private variable cGzCorrupt as character no-undo.
-    define private variable cGzTrunc as character no-undo.
-    define private variable cGzBadCrc as character no-undo.
-    define private variable cGzBadSize as character no-undo.
-    define private variable cZlBadAdler as character no-undo.
-    define private variable cBadMagic as character no-undo.
-    define private variable cGzNamed as character no-undo.
-    define private variable cMd5Dyn as character no-undo.
-    define private variable iLenDyn as integer no-undo.
-    define private variable cMd5Runs as character no-undo.
-    define private variable iLenRuns as integer no-undo.
-    define private variable cMd5Rnd as character no-undo.
-    define private variable iLenRnd as integer no-undo.
+    var private Inflater oInf.
+    var private character cGzHello.
+    var private character cZlHello.
+    var private character cRawHello.
+    var private character cFixedHello.
+    var private character cGzDyn.
+    var private character cZlDyn.
+    var private character cRawDyn.
+    var private character cZlStored.
+    var private character cGzRuns.
+    var private character cGzMulti.
+    var private character cGzPad.
+    var private character cGzEmpty.
+    var private character cGzCorrupt.
+    var private character cGzTrunc.
+    var private character cGzBadCrc.
+    var private character cGzBadSize.
+    var private character cZlBadAdler.
+    var private character cBadMagic.
+    var private character cGzNamed.
+    var private character cMd5Dyn.
+    var private integer iLenDyn.
+    var private character cMd5Runs.
+    var private integer iLenRuns.
+    var private character cMd5Rnd.
+    var private integer iLenRnd.
 
     constructor public InflaterTest():
         oInf = new Inflater().
@@ -140,7 +140,7 @@ class Gallop.Http.Compression.InflaterTest:
 
     @Test.
     method public void GunzipDecodesAFixedHuffmanMember():
-        define variable oOut as ByteBuffer no-undo.
+        var ByteBuffer oOut.
         oOut = oInf:Gunzip(Hex(cGzHello)).
         Assert:Equals("hello hello hello hello hello", oOut:AsCharacter()).
     end method.
@@ -168,7 +168,7 @@ class Gallop.Http.Compression.InflaterTest:
 
     @Test.
     method public void DynamicHuffmanBlocksDecodeInAllFramings():
-        define variable oOut as ByteBuffer no-undo.
+        var ByteBuffer oOut.
         oOut = oInf:Gunzip(Hex(cGzDyn)).
         Assert:Equals(iLenDyn, integer(oOut:Size)).
         Assert:Equals(cMd5Dyn, Bytes:Md5Hex(oOut)).
@@ -178,7 +178,7 @@ class Gallop.Http.Compression.InflaterTest:
 
     @Test.
     method public void StoredBlocksAreCopied():
-        define variable oOut as ByteBuffer no-undo.
+        var ByteBuffer oOut.
         oOut = oInf:Zlib(Hex(cZlStored)).
         Assert:Equals(iLenRnd, integer(oOut:Size)).
         Assert:Equals(cMd5Rnd, Bytes:Md5Hex(oOut)).
@@ -186,7 +186,7 @@ class Gallop.Http.Compression.InflaterTest:
 
     @Test.
     method public void OverlappingMatchesRepeatThePattern():
-        define variable oOut as ByteBuffer no-undo.
+        var ByteBuffer oOut.
         oOut = oInf:Gunzip(Hex(cGzRuns)).
         Assert:Equals(iLenRuns, integer(oOut:Size)).
         Assert:Equals(cMd5Runs, Bytes:Md5Hex(oOut)).
@@ -267,7 +267,7 @@ class Gallop.Http.Compression.InflaterTest:
 
     @Test.
     method public void ChecksumIsSkippedBeyondTheLimitButTheLengthIsStillChecked():
-        define variable lThrown as logical no-undo.
+        var logical lThrown.
         oInf:ChecksumLimit = 10.
         Assert:Equals("hello hello hello hello hello", oInf:Gunzip(Hex(cGzBadCrc)):AsCharacter()).
         do on error undo, leave:
@@ -290,7 +290,7 @@ class Gallop.Http.Compression.InflaterTest:
 
     @Test.
     method public void TheLimitErrorIsADecompressionError():
-        define variable lIsBase as logical no-undo.
+        var logical lIsBase.
         oInf:MaxOutput = 100.
         do on error undo, leave:
             oInf:Gunzip(Hex(cGzRuns)).

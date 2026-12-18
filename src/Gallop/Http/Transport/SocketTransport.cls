@@ -11,11 +11,11 @@ block-level on error undo, throw.
 
 class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
 
-    define private variable hSocket      as handle  no-undo.
-    define private variable iTimeoutSecs as integer no-undo.
-    define private variable lTimeoutSet  as logical no-undo.
-    define private variable oTls         as TlsOptions no-undo.
-    define private variable iConnectMs   as integer no-undo.
+    var private handle hSocket.
+    var private integer iTimeoutSecs.
+    var private logical lTimeoutSet.
+    var private TlsOptions oTls.
+    var private integer iConnectMs.
 
     destructor public SocketTransport():
         Close().
@@ -30,8 +30,8 @@ class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
        server and send SNI unless the TlsOptions say otherwise. */
     method public static character ConnectString(pcHost as character, piPort as integer, plSecure as logical,
                                                  poTls as TlsOptions, piConnectTimeoutMs as integer):
-        define variable cStr as character no-undo.
-        define variable oUse as TlsOptions no-undo.
+        var character cStr.
+        var TlsOptions oUse.
         cStr = substitute("-H &1 -S &2", pcHost, piPort).
         if plSecure then
         do:
@@ -44,10 +44,10 @@ class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
     end method.
 
     method public void Connect(pcHost as character, piPort as integer, plSecure as logical):
-        define variable lOk      as logical   no-undo.
-        define variable cMsg     as character no-undo.
-        define variable i        as integer   no-undo.
-        define variable cConnect as character no-undo.
+        var logical lOk.
+        var character cMsg.
+        var integer i.
+        var character cConnect.
 
         Close().   /* never orphan a handle from an earlier Connect */
         cConnect = ConnectString(pcHost, piPort, plSecure, oTls, iConnectMs).

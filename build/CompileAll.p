@@ -1,14 +1,13 @@
 /* Compiles every .cls under src/ into the directory given by -param (r-code for the release library). */
-define variable cOut as character no-undo.
-define variable cFile as character no-undo.
-define variable iFail as integer no-undo.
+var character cOut.
+var integer iFail.
 cOut = session:parameter.
 propath = "src," + propath.
 procedure Walk:
     define input parameter pcDir as character no-undo.
-    define variable cName as character no-undo.
-    define variable cFull as character no-undo.
-    define variable cAttr as character no-undo.
+    var character cName.
+    var character cFull.
+    var character cAttr.
     input from os-dir(pcDir).
     repeat:
         import cName cFull cAttr.

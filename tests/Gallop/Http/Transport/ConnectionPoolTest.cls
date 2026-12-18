@@ -9,8 +9,8 @@ block-level on error undo, throw.
 
 class Gallop.Http.Transport.ConnectionPoolTest:
 
-    define private variable oNet  as FakeNetwork    no-undo.
-    define private variable oPool as ConnectionPool no-undo.
+    var private FakeNetwork oNet.
+    var private ConnectionPool oPool.
 
     @Setup.
     method public void Setup():
@@ -20,9 +20,9 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void AcquireCreatesAndConnectsANewTransport():
-        define variable oFake   as FakeTransport   no-undo.
-        define variable oT      as ISocketTransport no-undo.
-        define variable lReused as logical          no-undo.
+        var FakeTransport oFake.
+        var ISocketTransport oT.
+        var logical lReused.
         oFake = oNet:Add().
         oT = oPool:Acquire("example.com", 8080, false, output lReused).
         Assert:IsFalse(lReused).
@@ -33,9 +33,9 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void ReleasedConnectionIsReusedForTheSameHost():
-        define variable oFake   as FakeTransport    no-undo.
-        define variable oT      as ISocketTransport no-undo.
-        define variable lReused as logical          no-undo.
+        var FakeTransport oFake.
+        var ISocketTransport oT.
+        var logical lReused.
         oFake = oNet:Add().
         oT = oPool:Acquire("example.com", 80, false, output lReused).
         oPool:Release("example.com", 80, false, oT, true).
@@ -49,8 +49,8 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void DifferentHostPortOrSchemeDoNotShareConnections():
-        define variable oT      as ISocketTransport no-undo.
-        define variable lReused as logical          no-undo.
+        var ISocketTransport oT.
+        var logical lReused.
         oNet:Add(). oNet:Add(). oNet:Add(). oNet:Add().
         oT = oPool:Acquire("a.com", 80, false, output lReused).
         oPool:Release("a.com", 80, false, oT, true).
@@ -66,8 +66,8 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void HostMatchIsCaseInsensitive():
-        define variable oT      as ISocketTransport no-undo.
-        define variable lReused as logical          no-undo.
+        var ISocketTransport oT.
+        var logical lReused.
         oNet:Add().
         oT = oPool:Acquire("Example.COM", 80, false, output lReused).
         oPool:Release("Example.COM", 80, false, oT, true).
@@ -77,9 +77,9 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void NonReusableReleaseClosesTheTransport():
-        define variable oFake   as FakeTransport    no-undo.
-        define variable oT      as ISocketTransport no-undo.
-        define variable lReused as logical          no-undo.
+        var FakeTransport oFake.
+        var ISocketTransport oT.
+        var logical lReused.
         oFake = oNet:Add().
         oT = oPool:Acquire("example.com", 80, false, output lReused).
         oPool:Release("example.com", 80, false, oT, false).
@@ -89,13 +89,13 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void ExcessIdleConnectionsAreClosed():
-        define variable oF1 as FakeTransport    no-undo.
-        define variable oF2 as FakeTransport    no-undo.
-        define variable oF3 as FakeTransport    no-undo.
-        define variable oT1 as ISocketTransport no-undo.
-        define variable oT2 as ISocketTransport no-undo.
-        define variable oT3 as ISocketTransport no-undo.
-        define variable lR  as logical          no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var FakeTransport oF3.
+        var ISocketTransport oT1.
+        var ISocketTransport oT2.
+        var ISocketTransport oT3.
+        var logical lR.
         oPool:MaxIdlePerHost = 2.
         oF1 = oNet:Add(). oF2 = oNet:Add(). oF3 = oNet:Add().
         oT1 = oPool:Acquire("h", 80, false, output lR).
@@ -113,9 +113,9 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void ExpiredIdleConnectionIsClosedNotReused():
-        define variable oFake   as FakeTransport    no-undo.
-        define variable oT      as ISocketTransport no-undo.
-        define variable lReused as logical          no-undo.
+        var FakeTransport oFake.
+        var ISocketTransport oT.
+        var logical lReused.
         oPool:IdleTimeoutMs = 0.      /* everything is instantly stale */
         oFake = oNet:Add().
         oNet:Add().
@@ -129,11 +129,11 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void CloseAllClosesEveryIdleConnection():
-        define variable oF1 as FakeTransport    no-undo.
-        define variable oF2 as FakeTransport    no-undo.
-        define variable oT1 as ISocketTransport no-undo.
-        define variable oT2 as ISocketTransport no-undo.
-        define variable lR  as logical          no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var ISocketTransport oT1.
+        var ISocketTransport oT2.
+        var logical lR.
         oF1 = oNet:Add(). oF2 = oNet:Add().
         oT1 = oPool:Acquire("a", 80, false, output lR).
         oT2 = oPool:Acquire("b", 80, false, output lR).
@@ -147,12 +147,12 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void MostRecentlyUsedConnectionIsHandedOutFirst():
-        define variable oF1 as FakeTransport    no-undo.
-        define variable oF2 as FakeTransport    no-undo.
-        define variable oT1 as ISocketTransport no-undo.
-        define variable oT2 as ISocketTransport no-undo.
-        define variable oT  as ISocketTransport no-undo.
-        define variable lR  as logical          no-undo.
+        var FakeTransport oF1.
+        var FakeTransport oF2.
+        var ISocketTransport oT1.
+        var ISocketTransport oT2.
+        var ISocketTransport oT.
+        var logical lR.
         oF1 = oNet:Add(). oF2 = oNet:Add().
         oT1 = oPool:Acquire("h", 80, false, output lR).
         oT2 = oPool:Acquire("h", 80, false, output lR).
@@ -165,10 +165,10 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void PoolPassesTlsOptionsAndConnectTimeoutToNewTransports():
-        define variable oFake   as FakeTransport    no-undo.
-        define variable oTls    as TlsOptions       no-undo.
-        define variable oT      as ISocketTransport no-undo.
-        define variable lReused as logical          no-undo.
+        var FakeTransport oFake.
+        var TlsOptions oTls.
+        var ISocketTransport oT.
+        var logical lReused.
         oFake = oNet:Add().
         oTls = new TlsOptions().
         oPool:Tls = oTls.
@@ -180,11 +180,11 @@ class Gallop.Http.Transport.ConnectionPoolTest:
 
     @Test.
     method public void SecureConnectionsAreNotSharedAcrossDifferentTlsSettings():
-        define variable oA      as FakeTransport    no-undo.
-        define variable oB      as FakeTransport    no-undo.
-        define variable oT      as ISocketTransport no-undo.
-        define variable oTls    as TlsOptions       no-undo.
-        define variable lReused as logical          no-undo.
+        var FakeTransport oA.
+        var FakeTransport oB.
+        var ISocketTransport oT.
+        var TlsOptions oTls.
+        var logical lReused.
         oA = oNet:Add().
         oB = oNet:Add().
         oT = oPool:Acquire("example.com", 443, true, output lReused).

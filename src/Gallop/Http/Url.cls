@@ -19,7 +19,7 @@ class Gallop.Http.Url:
     /* Value for the Host header: bracketed IPv6, port only when not the scheme default. */
     define public property HostHeader as character no-undo
         get():
-            define variable cHost as character no-undo.
+            var character cHost.
             cHost = (if index(Host, ":") > 0 then "[" + Host + "]" else Host).
             if Port <> (if IsSecure then 443 else 80) then
                 cHost = cHost + ":" + string(Port).
@@ -46,14 +46,14 @@ class Gallop.Http.Url:
 
     /* Resolve a reference (a redirect Location, say) against this URL, per RFC 3986 section 5. */
     method public Url Resolve(pcRef as character):
-        define variable cRef      as character no-undo.
-        define variable iHash     as integer   no-undo.
-        define variable cBasePath as character no-undo.
-        define variable cPathQ    as character no-undo.
-        define variable iQ        as integer   no-undo.
-        define variable iFirst    as integer   no-undo.
-        define variable iColon    as integer   no-undo.
-        define variable i         as integer   no-undo.
+        var character cRef.
+        var integer iHash.
+        var character cBasePath.
+        var character cPathQ.
+        var integer iQ.
+        var integer iFirst.
+        var integer iColon.
+        var integer i.
 
         cRef = trim(pcRef).
         /* a Location comes from the server: no control characters (they would split the follow-up request line) */
@@ -97,11 +97,11 @@ class Gallop.Http.Url:
 
     /* "/a/b/../c/./d" -> "/a/c/d" (RFC 3986 section 5.2.4) */
     method private static character RemoveDotSegments(pcPath as character):
-        define variable cOut      as character no-undo.
-        define variable cSeg      as character no-undo.
-        define variable i         as integer   no-undo.
-        define variable iCount        as integer   no-undo.
-        define variable lTrailing as logical   no-undo.
+        var character cOut.
+        var character cSeg.
+        var integer i.
+        var integer iCount.
+        var logical lTrailing.
         iCount = num-entries(pcPath, "/").
         do i = 2 to iCount:
             cSeg = entry(i, pcPath, "/").
@@ -122,20 +122,20 @@ class Gallop.Http.Url:
     end method.
 
     method public static Url Parse(pcUrl as character):
-        define variable i          as integer   no-undo.
-        define variable iSch       as integer   no-undo.
-        define variable cScheme    as character no-undo.
-        define variable cRest      as character no-undo.
-        define variable iEnd       as integer   no-undo.
-        define variable cAuthority as character no-undo.
-        define variable cPath      as character no-undo.
-        define variable iAt        as integer   no-undo.
-        define variable iBr        as integer   no-undo.
-        define variable iColon     as integer   no-undo.
-        define variable cHost      as character no-undo.
-        define variable cPort      as character no-undo.
-        define variable iPort      as integer   no-undo.
-        define variable iHash      as integer   no-undo.
+        var integer i.
+        var integer iSch.
+        var character cScheme.
+        var character cRest.
+        var integer iEnd.
+        var character cAuthority.
+        var character cPath.
+        var integer iAt.
+        var integer iBr.
+        var integer iColon.
+        var character cHost.
+        var character cPort.
+        var integer iPort.
+        var integer iHash.
 
         if pcUrl = ? or pcUrl = "" then
             undo, throw new InvalidUrlError("URL is empty").

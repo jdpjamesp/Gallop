@@ -9,7 +9,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.Wire.RequestWriterTest:
 
-    define private variable cCrLf as character no-undo.
+    var private character cCrLf.
 
     constructor public RequestWriterTest():
         cCrLf = chr(13) + chr(10).
@@ -21,7 +21,7 @@ class Gallop.Http.Wire.RequestWriterTest:
 
     @Test.
     method public void WritesSimpleGet():
-        define variable cWire as character no-undo.
+        var character cWire.
         cWire = Wire(RequestBuilder:Get("http://example.com/path?q=1"):Build()).
         Assert:IsTrue(cWire begins "GET /path?q=1 HTTP/1.1" + cCrLf).
         Assert:IsTrue(index(cWire, cCrLf + "Host: example.com" + cCrLf) > 0).
@@ -39,7 +39,7 @@ class Gallop.Http.Wire.RequestWriterTest:
 
     @Test.
     method public void WritesPostBodyWithContentLengthAndType():
-        define variable cWire as character no-undo.
+        var character cWire.
         cWire = Wire(RequestBuilder:Post("http://example.com/api")
                          :Body("héllo", "text/plain; charset=utf-8"):Build()).
         Assert:IsTrue(cWire begins "POST /api HTTP/1.1" + cCrLf).
@@ -57,7 +57,7 @@ class Gallop.Http.Wire.RequestWriterTest:
 
     @Test.
     method public void UserHeadersOverrideDefaults():
-        define variable cWire as character no-undo.
+        var character cWire.
         cWire = Wire(RequestBuilder:Get("http://example.com/")
                          :Header("User-Agent", "mine/1")
                          :Header("X-Trace", "abc")
@@ -96,17 +96,16 @@ class Gallop.Http.Wire.RequestWriterTest:
 
     @Test.
     method public void KeepAliveWriteOmitsTheConnectionHeader():
-        define variable cWire as character no-undo.
+        var character cWire.
         cWire = RequestWriter:Write(RequestBuilder:Get("http://example.com/"):Build(), true):AsCharacter().
         Assert:IsFalse(index(cWire, "Connection:") > 0).
     end method.
 
     @Test.
     method public void StreamedBodyHeadAnnouncesTheStreamLengthAndCarriesNoBody():
-        define variable oMp   as MultipartBody no-undo.
-        define variable oReq  as Request       no-undo.
-        define variable cHead as character     no-undo.
-        oMp = new MultipartBody().
+        var MultipartBody oMp = new MultipartBody().
+        var Request oReq.
+        var character cHead.
         oMp:AddField("a", "1").
         oReq = RequestBuilder:Post("http://h/up"):Multipart(oMp):Build().
         cHead = RequestWriter:WriteHead(oReq, true):AsCharacter().
@@ -117,7 +116,7 @@ class Gallop.Http.Wire.RequestWriterTest:
 
     @Test.
     method public void CallerHeadersAreSentVerbatimInOrderWithCasePreserved():
-        define variable cW as character no-undo.
+        var character cW.
         cW = Wire(RequestBuilder:Get("http://h/"):Header("x-lower", "1"):Header("X-Mixed-CASE", "2"):Header("Accept", "text/plain"):Build()).
         Assert:IsTrue(index(cW, cCrLf + "x-lower: 1" + cCrLf + "X-Mixed-CASE: 2" + cCrLf + "Accept: text/plain" + cCrLf) > 0).
         Assert:IsFalse(index(cW, "Accept: */*") > 0).      /* the caller's Accept replaces the default */

@@ -16,7 +16,7 @@ $rc = Join-Path $dist 'rcode'
 New-Item -ItemType Directory $rc | Out-Null
 Push-Location $root
 try {
-    & "$dlc\bin\_progres.exe" -b -T "$root\ablunit" -p build\CompileAll.p -param $rc -cpinternal utf-8 -cpstream utf-8
+    & "$dlc\bin\_progres.exe" -b -q -T "$root\ablunit" -p build\CompileAll.p -param $rc -cpinternal utf-8 -cpstream utf-8
     if ($LASTEXITCODE) { throw 'compile failed' }
 } finally { Pop-Location }
 Push-Location $rc

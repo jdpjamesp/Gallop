@@ -21,13 +21,13 @@ class Gallop.Http.ProxyOptions:
 
     /* http://[user:password@]host[:port] */
     method public static ProxyOptions Parse(pcUrl as character):
-        define variable cRest  as character    no-undo.
-        define variable cAuth  as character    no-undo.
-        define variable cHP    as character    no-undo.
-        define variable oProxy as ProxyOptions no-undo.
-        define variable iPort  as integer      no-undo initial 8080.
-        define variable iAt    as integer      no-undo.
-        define variable cPort  as character    no-undo.
+        var character cRest.
+        var character cAuth.
+        var character cHP.
+        var ProxyOptions oProxy.
+        var integer iPort = 8080.
+        var integer iAt.
+        var character cPort.
 
         if lc(pcUrl) begins "https://" then
             undo, throw new InvalidUrlError("https proxies are not supported (OpenEdge sockets cannot tunnel TLS)").
@@ -66,9 +66,9 @@ class Gallop.Http.ProxyOptions:
     end method.
 
     method private static character Decode(pcText as character):
-        define variable cOut as character no-undo.
-        define variable i    as integer   no-undo.
-        define variable cHex as character no-undo initial "0123456789ABCDEF".
+        var character cOut.
+        var integer i.
+        var character cHex = "0123456789ABCDEF".
         do while i < length(pcText):
             i = i + 1.
             if substring(pcText, i, 1) = "%" and i + 2 <= length(pcText) then
@@ -86,8 +86,8 @@ class Gallop.Http.ProxyOptions:
 
     /* Proxy-Authorization value, or ? when no credentials are set. */
     method public character AuthorizationHeader():
-        define variable mRaw as memptr   no-undo.
-        define variable lcIn as longchar no-undo.
+        var memptr mRaw.
+        var longchar lcIn.
         if UserName = ? or UserName = "" then return ?.
         do on error undo, throw:
             lcIn = UserName + ":" + (if Password = ? then "" else Password).
@@ -101,9 +101,9 @@ class Gallop.Http.ProxyOptions:
 
     /* False when pcHost is on the NoProxy list. */
     method public logical AppliesTo(pcHost as character):
-        define variable i      as integer   no-undo.
-        define variable cEntry as character no-undo.
-        define variable cHost  as character no-undo.
+        var integer i.
+        var character cEntry.
+        var character cHost.
         cHost = lc(pcHost).
         do i = 1 to num-entries(NoProxy):
             cEntry = lc(trim(entry(i, NoProxy))).

@@ -4,10 +4,9 @@ using Gallop.Http.Cookies.CookieJar.
 using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 
-define variable oClient as Client   no-undo.
-define variable oResp   as Response no-undo.
+var Client oClient = new Client().
+var Response oResp.
 
-oClient = new Client().
 oClient:DefaultHeaders:Add("User-Agent", "MyApp/1.0").      /* sent on every request (and redirects) */
 oClient:Cookies = new CookieJar().                           /* opt in: cookies are remembered and sent back */
 

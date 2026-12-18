@@ -2,7 +2,7 @@
 
 A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 
-**Status:** v0.1.1. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
+**Status:** v0.1.2. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 Put `Gallop-<version>.pl` on the PROPATH (or `src/` when working from a checkout), then:
@@ -13,11 +13,8 @@ using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 using Progress.Json.ObjectModel.JsonObject.
 
-define variable oClient as Client   no-undo.
-define variable oResp   as Response no-undo.
-
-oClient = new Client().
-oResp = oClient:Execute(RequestBuilder:Get("https://api.frankfurter.dev/v1/latest")
+var Client oClient = new Client().
+var Response oResp = oClient:Execute(RequestBuilder:Get("https://api.frankfurter.dev/v1/latest")
                             :Query("base", "EUR"):Build()).
 if oResp:IsSuccess then
     message cast(oResp:AsJson(), JsonObject):GetCharacter("date").
@@ -55,40 +52,39 @@ error handling and timeouts, compression and tracing. Run one with `build/exampl
 ## Performance
 Download time (median ms), localhost against `tests/server/server.py`, keep-alive, 16 KB chunks, OpenEdge 12.8. Each client
 was measured in its own process. "Stock" is `OpenEdge.Net.HTTP.ClientBuilder`; ".NET" is `System.Net.Http.HttpClient` via the CLR
-bridge. 500 MB is three runs. Reproduce with `bench/Benchmark.p` (see its header; Linux needs `-clrnetcore` and a .NET 6 runtime
+bridge. All runs use `_progres -q`. 500 MB is three runs. Reproduce with `bench/Benchmark.p` (run `_progres` with `-q` for every client; see its header; Linux needs `-clrnetcore` and a .NET 6 runtime
 for the .NET column).
 
 Windows:
 
 | Size | Framing | Gallop | Stock OpenEdge.Net | .NET HttpClient |
 |---|---|---:|---:|---:|
-| 1 KB | Content-Length | 3 | 63 | 1 |
-| 1 KB | chunked | 3 | 78 | 1 |
-| 1 MB | Content-Length | 5 | 454 | 5 |
-| 1 MB | chunked | 6 | 546 | 6 |
-| 50 MB | Content-Length | **90** | 17,078 | 161 |
-| 50 MB | chunked | **173** | 18,064 | 314 |
-| 500 MB | Content-Length | **997** | 201,244 | 1,570 |
-| 500 MB | chunked | **1,429** | 184,800 | 2,323 |
+| 1 KB | Content-Length | 1 | 15 | 0 |
+| 1 KB | chunked | 1 | 15 | 0 |
+| 1 MB | Content-Length | 2 | 47 | 4 |
+| 1 MB | chunked | 3 | 63 | 4 |
+| 50 MB | Content-Length | **67** | 1,623 | 97 |
+| 50 MB | chunked | **103** | 2,293 | 156 |
+| 500 MB | Content-Length | 1,046 | 17,339 | 1,050 |
+| 500 MB | chunked | **950** | 24,902 | 1,472 |
 
-Linux (OpenEdge 12.8.12 for Linux in Docker on the same machine; the stock column is from an earlier run, and "not run" means it
-takes over three minutes):
+Linux (OpenEdge 12.8.12 for Linux in Docker on the same machine, `-q` and `-clrnetcore`, .NET 6 runtime):
 
 | Size | Framing | Gallop | Stock OpenEdge.Net | .NET HttpClient |
 |---|---|---:|---:|---:|
-| 1 KB | Content-Length | 44 | 114 | 44 |
-| 1 KB | chunked | 44 | 109 | 44 |
-| 1 MB | Content-Length | 2 | 479 | 3 |
-| 1 MB | chunked | 2 | 666 | 3 |
-| 50 MB | Content-Length | **57** | 19,762 | 85 |
-| 50 MB | chunked | 133 | 28,164 | 125 |
-| 500 MB | Content-Length | **532** | not run | 1,230 |
-| 500 MB | chunked | **1,232** | not run | 1,650 |
+| 1 KB | Content-Length | 44 | **6** | 44 |
+| 1 KB | chunked | 44 | **20** | 44 |
+| 1 MB | Content-Length | **2** | 50 | **2** |
+| 1 MB | chunked | **2** | 63 | 46 |
+| 50 MB | Content-Length | **42** | 1,507 | 65 |
+| 50 MB | chunked | 84 | 2,087 | **77** |
+| 500 MB | Content-Length | **495** | 15,578 | 898 |
+| 500 MB | chunked | **637** | 22,210 | 1,085 |
 
-The 44 ms at 1 KB on Linux is a Nagle/delayed-ACK stall from the Python test server sending headers and body separately (every
-client sees it), not a client cost. The machine's load varies between runs, so treat differences under about 20% as noise.
+The 44 ms at 1 KB on Linux is a Nagle/delayed-ACK stall from the Python test server sending headers and body separately (Gallop and
+.NET hit it; the stock client happens to avoid it), not a client cost. The machine's load varies between runs, so treat differences under about 20% as noise.
 
-Gallop is 70-400x faster than the stock client from 1 MB up, and level with or faster than .NET on large bodies. Chunked bodies
+With `-q`, Gallop is roughly 15-40x faster than the stock client from 1 MB up, and level with or faster than .NET on large bodies. Chunked bodies
 of unknown size are collected in 4 MB segments and copied once into an exactly sized buffer, which is what keeps them close to
 Content-Length speed. Compressed responses inflate at roughly 10 MB/s of output; see [docs/COMPRESSION.md](docs/COMPRESSION.md).
 

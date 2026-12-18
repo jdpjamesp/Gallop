@@ -21,8 +21,8 @@ block-level on error undo, throw.
 
 class Gallop.Http.LeakTest:
 
-    define private variable cCrLf as character no-undo.
-    define private variable cBase as character no-undo.
+    var private character cCrLf.
+    var private character cBase.
 
     constructor public LeakTest():
         cCrLf = chr(13) + chr(10).
@@ -39,8 +39,8 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void BufferIsFreedWhenDeleted():
-        define variable iBase as int64      no-undo.
-        define variable oBuf  as ByteBuffer no-undo.
+        var int64 iBase.
+        var ByteBuffer oBuf.
         iBase = ByteBuffer:AllocatedBytes.
         oBuf = new ByteBuffer(1000).
         Assert:IsTrue(ByteBuffer:AllocatedBytes > iBase).
@@ -49,12 +49,11 @@ class Gallop.Http.LeakTest:
     end method.
 
     method private void BufferWorkout():
-        define variable oBuf  as ByteBuffer no-undo.
-        define variable oCopy as ByteBuffer no-undo.
-        define variable mData as memptr     no-undo.
-        define variable lcOut as longchar   no-undo.
-        define variable i     as integer    no-undo.
-        oBuf = new ByteBuffer(4).
+        var ByteBuffer oBuf = new ByteBuffer(4).
+        var ByteBuffer oCopy.
+        var memptr mData.
+        var longchar lcOut.
+        var integer i.
         mData = Bytes:Of("0123456789").
         do i = 1 to 50:
             oBuf:Append(mData, 1, 10).      /* forces repeated growth */
@@ -70,7 +69,7 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void BufferIsFreedWhenItGoesOutOfScope():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         BufferWorkout().
         AssertNoLeak(iBase).
@@ -79,11 +78,11 @@ class Gallop.Http.LeakTest:
     /* ---- parser / writer ---- */
 
     method private void ParseWorkout():
-        define variable oP     as ResponseParser no-undo.
-        define variable mData  as memptr         no-undo.
-        define variable cWire  as character      no-undo.
-        define variable i      as integer        no-undo.
-        define variable cBad   as character      no-undo extent 7.
+        var ResponseParser oP.
+        var memptr mData.
+        var character cWire.
+        var integer i.
+        var character[7] cBad.
 
         cBad[1] = "garbage" + cCrLf + cCrLf.
         cBad[2] = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: x" + cCrLf + cCrLf.
@@ -126,15 +125,15 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void ParserDoesNotLeakOnSuccessOrFailure():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         ParseWorkout().
         AssertNoLeak(iBase).
     end method.
 
     method private void WriteWorkout():
-        define variable oBuf as ByteBuffer no-undo.
-        define variable i    as integer    no-undo.
+        var ByteBuffer oBuf.
+        var integer i.
         do i = 1 to 50:
             oBuf = RequestWriter:Write(RequestBuilder:Post("http://example.com/x"):Body("body " + string(i), "text/plain"):Build()).
             do on error undo, leave:
@@ -148,9 +147,9 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void SegmentedBodiesLeakNothingOnSuccessOrFailure():
-        define variable iBase as int64 no-undo.
-        define variable oP    as ResponseParser no-undo.
-        define variable i     as integer no-undo.
+        var int64 iBase.
+        var ResponseParser oP.
+        var integer i.
         iBase = ByteBuffer:AllocatedBytes.
         do i = 1 to 20:
             /* complete chunked body over many segments */
@@ -208,7 +207,7 @@ class Gallop.Http.LeakTest:
     end method.
 
     method private void FeedWire(poParser as ResponseParser, pcWire as character):
-        define variable mData as memptr no-undo.
+        var memptr mData.
         mData = Bytes:Of(pcWire).
         do on error undo, throw:
             poParser:Feed(mData, get-size(mData)).
@@ -220,7 +219,7 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void WriterDoesNotLeak():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         WriteWorkout().
         AssertNoLeak(iBase).
@@ -229,7 +228,7 @@ class Gallop.Http.LeakTest:
     /* ---- client over the fake transport ---- */
 
     method private void ClientWorkout(poFake as FakeTransport, pcResponse as character):
-        define variable oResp as Response no-undo.
+        var Response oResp.
         poFake:Enqueue(pcResponse).
         do on error undo, leave:
             oResp = new Client(poFake):Execute(RequestBuilder:Get("http://example.com/"):Build()).
@@ -241,10 +240,10 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void ClientClosesTransportAndFreesBuffersOnEveryPath():
-        define variable iBase  as int64         no-undo.
-        define variable oFake  as FakeTransport no-undo.
-        define variable cCases as character     no-undo extent 4.
-        define variable i      as integer       no-undo.
+        var int64 iBase.
+        var FakeTransport oFake.
+        var character[4] cCases.
+        var integer i.
         iBase = ByteBuffer:AllocatedBytes.
         cCases[1] = "HTTP/1.1 200 OK" + cCrLf + "Content-Length: 5" + cCrLf + cCrLf + "hello".
         cCases[2] = "HTTP/1.0 200 OK" + cCrLf + cCrLf + "until close".
@@ -263,8 +262,8 @@ class Gallop.Http.LeakTest:
     /* ---- client over the real socket ---- */
 
     method private integer CountSockets():
-        define variable hSock as handle  no-undo.
-        define variable iCount    as integer no-undo.
+        var handle hSock.
+        var integer iCount.
         hSock = session:first-socket.
         do while valid-handle(hSock):
             iCount = iCount + 1.
@@ -275,10 +274,9 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void PooledSocketsStayBoundedAndCloseReleasesThem():
-        define variable oClient as Client   no-undo.
-        define variable oResp   as Response no-undo.
-        define variable i       as integer  no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var Response oResp.
+        var integer i.
         oClient:Pool:MaxIdlePerHost = 1.
         do i = 1 to 20:
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()).
@@ -291,8 +289,7 @@ class Gallop.Http.LeakTest:
     end method.
 
     method private void TimeoutWorkout():
-        define variable oClient as Client no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
         oClient:ReadTimeout = 4.
         do on error undo, leave:
             oClient:Execute(RequestBuilder:Get(cBase + "/slow/6000"):Build()).
@@ -305,16 +302,15 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void TimedOutRequestsReleaseTheirSocket():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         TimeoutWorkout().
         AssertNoLeak(iBase).
     end method.
 
     method private void CookieWorkout():
-        define variable oClient as Client no-undo.
-        define variable i       as integer no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var integer i.
         oClient:Cookies = new CookieJar().
         oClient:Cookies:MaxCookies = 10.
         oClient:DefaultHeaders:Set("X-Test", "1").
@@ -329,7 +325,7 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void CookieJarStaysBoundedAndLeaksNothing():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         CookieWorkout().
         AssertNoLeak(iBase).
@@ -337,10 +333,9 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void ExpiredIdleSocketsAreClosedAndNotAccumulated():
-        define variable oClient as Client   no-undo.
-        define variable oResp   as Response no-undo.
-        define variable i       as integer  no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var Response oResp.
+        var integer i.
         oClient:Pool:IdleTimeoutMs = 0.     /* nothing is ever reused */
         do i = 1 to 10:
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/hello"):Build()).
@@ -352,10 +347,9 @@ class Gallop.Http.LeakTest:
 
 
     method private void RealWorkout():
-        define variable oClient as Client   no-undo.
-        define variable oResp   as Response no-undo.
-        define variable i       as integer  no-undo.
-        oClient = new Client().
+        var Client oClient = new Client().
+        var Response oResp.
+        var integer i.
         do i = 1 to 15:
             oResp = oClient:Execute(RequestBuilder:Get(cBase + "/bytes/200000"):Build()).
             Assert:Equals(200000, integer(oResp:Body:Size)).
@@ -387,7 +381,7 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void RealSocketClientLeaksNeitherSocketsNorBuffers():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         RealWorkout().
         AssertNoLeak(iBase).
@@ -396,11 +390,11 @@ class Gallop.Http.LeakTest:
     /* ---- TLS: success, every failure kind, close, and abandoned pooled connections ---- */
 
     method private void TlsWorkout():
-        define variable oClient as Client no-undo.
-        define variable oResp   as Response no-undo.
-        define variable i       as integer  no-undo.
-        define variable iPort   as integer  no-undo.
-        define variable cHost   as character no-undo.
+        var Client oClient.
+        var Response oResp.
+        var integer i.
+        var integer iPort.
+        var character cHost.
         cHost = os-getenv("GALLOP_TLS_HOST").
         if cHost = ? or cHost = "" then cHost = "localhost".
         do i = 1 to 5:
@@ -438,7 +432,7 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void TlsSuccessAndEveryFailurePathLeakNothing():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         TlsWorkout().
         AssertNoLeak(iBase).
@@ -447,11 +441,11 @@ class Gallop.Http.LeakTest:
     /* ---- bodies, multipart streaming and proxies ---- */
 
     method private void BodyProxyWorkout():
-        define variable oClient as Client         no-undo.
-        define variable oResp   as Response       no-undo.
-        define variable oMp     as MultipartBody  no-undo.
-        define variable i       as integer        no-undo.
-        define variable cPath   as character      no-undo.
+        var Client oClient.
+        var Response oResp.
+        var MultipartBody oMp.
+        var integer i.
+        var character cPath.
         cPath = session:temp-directory + "gallop-leak.bin".
         output to value(cPath).
         do i = 1 to 50:
@@ -494,7 +488,7 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void StreamedBodiesAndProxiesLeakNothing():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         BodyProxyWorkout().
         AssertNoLeak(iBase).
@@ -503,13 +497,13 @@ class Gallop.Http.LeakTest:
     /* ---- decompression ---- */
 
     method private void InflateWorkout():
-        define variable oInf  as Inflater   no-undo.
-        define variable oOut  as ByteBuffer no-undo.
-        define variable oFake as FakeTransport no-undo.
-        define variable oResp as Response   no-undo.
-        define variable cGz   as character  no-undo.
-        define variable cBad  as character  no-undo.
-        define variable i     as integer    no-undo.
+        var Inflater oInf.
+        var ByteBuffer oOut.
+        var FakeTransport oFake.
+        var Response oResp.
+        var character cGz.
+        var character cBad.
+        var integer i.
         cGz  = "1F8B08000000000002FFCB48CDC9C957C8C04E0200F6D253381D000000".
         cBad = "1F8B08000000000002FFCB48CDC9C957C8C04E0200F7D253381D000000".
         oInf = new Inflater().
@@ -556,7 +550,7 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void DecompressionLeaksNothingOnSuccessOrFailure():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         Crc32:ReleaseTables().                    /* the shared checksum tables are an explicit session cache */
         iBase = ByteBuffer:AllocatedBytes.
         InflateWorkout().
@@ -569,9 +563,9 @@ class Gallop.Http.LeakTest:
     /* ---- tracing ---- */
 
     method private void TraceWorkout():
-        define variable oFake   as FakeTransport no-undo.
-        define variable oClient as Client        no-undo.
-        define variable i       as integer       no-undo.
+        var FakeTransport oFake.
+        var Client oClient.
+        var integer i.
         do i = 1 to 10:
             oFake = new FakeTransport().
             oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Type: text/plain" + cCrLf + "Content-Length: 5" + cCrLf + cCrLf + "hello").
@@ -596,7 +590,7 @@ class Gallop.Http.LeakTest:
 
     @Test.
     method public void TracingLeaksNothingOnSuccessOrFailure():
-        define variable iBase as int64 no-undo.
+        var int64 iBase.
         iBase = ByteBuffer:AllocatedBytes.
         TraceWorkout().
         AssertNoLeak(iBase).

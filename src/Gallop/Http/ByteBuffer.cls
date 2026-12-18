@@ -3,8 +3,8 @@ block-level on error undo, throw.
 
 class Gallop.Http.ByteBuffer:
 
-    define private variable mBuf as memptr no-undo.
-    define private variable iCapacity as int64 no-undo.
+    var private memptr mBuf.
+    var private int64 iCapacity.
 
     define public property Size as int64 no-undo
         get.
@@ -41,9 +41,9 @@ class Gallop.Http.ByteBuffer:
 
     /* Ensure room for piExtra more bytes, growing by doubling. Existing data is preserved. */
     method public void Reserve(piExtra as int64):
-        define variable iNeeded  as int64  no-undo.
-        define variable iNewCap  as int64  no-undo.
-        define variable mNew     as memptr no-undo.
+        var int64 iNeeded.
+        var int64 iNewCap.
+        var memptr mNew.
         iNeeded = Size + piExtra.
         if iNeeded <= iCapacity then return.
         iNewCap = iCapacity.
@@ -104,7 +104,7 @@ class Gallop.Http.ByteBuffer:
 
     /* Append piLength bytes of poOther starting at 1-based piFrom (clamped to what exists). */
     method public void AppendSlice(poOther as Gallop.Http.ByteBuffer, piFrom as int64, piLength as int64):
-        define variable iLen as int64 no-undo.
+        var int64 iLen.
         iLen = minimum(piLength, poOther:Size - piFrom + 1).
         if iLen <= 0 then return.
         Reserve(iLen).
@@ -118,7 +118,7 @@ class Gallop.Http.ByteBuffer:
 
     /* Append text encoded in pcCodepage. */
     method public void AppendLongchar(plcData as longchar, pcCodepage as character):
-        define variable mEncoded as memptr no-undo.
+        var memptr mEncoded.
         if length(plcData, "RAW") = 0 then return.
         do on error undo, throw:
             copy-lob from plcData to mEncoded convert target codepage pcCodepage.
@@ -130,13 +130,13 @@ class Gallop.Http.ByteBuffer:
     end method.
 
     method public longchar AsLongchar(pcCodepage as character):
-        define variable lcOut as longchar no-undo.
+        var longchar lcOut.
         this-object:AsLongcharTo(pcCodepage, output lcOut).
         return lcOut.
     end method.
 
     method public void AsLongcharTo(pcCodepage as character, output plcOut as longchar):
-        define variable mExact as memptr no-undo.
+        var memptr mExact.
         fix-codepage(plcOut) = "utf-8".
         if Size = 0 then return.
         /* COPY-LOB ... CONVERT ignores FOR on a MEMPTR and converts the whole thing, so
