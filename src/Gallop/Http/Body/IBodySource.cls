@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* A request body produced in pieces, so large uploads never sit in memory whole. */
 using Gallop.Http.ByteBuffer.
 

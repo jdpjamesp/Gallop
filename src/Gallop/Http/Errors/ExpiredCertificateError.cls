@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 block-level on error undo, throw.
 
 class Gallop.Http.Errors.ExpiredCertificateError inherits Gallop.Http.Errors.TlsError:

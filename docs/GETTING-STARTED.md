@@ -1,6 +1,6 @@
 # Getting started with Gallop
 
-Gallop is a synchronous, pure-ABL HTTP/1.1 client for OpenEdge 12.8 or later. You build a `Request` with `RequestBuilder`,
+Gallop is a synchronous, pure-ABL HTTP/1.1 client for OpenEdge (this copy: the 11.6/11.7 backport). You build a `Request` with `RequestBuilder`,
 pass it to `Client:Execute`, and get a `Response` back. This page shows how to do the common jobs; every class, property and
 default is in the [API reference](API-REFERENCE.md).
 
@@ -19,11 +19,7 @@ default is in the [API reference](API-REFERENCE.md).
 
 ## Install
 
-Do one of these:
-
-- **OpenEdge 12.8.12:** put `Gallop-<version>.pl` on the PROPATH. It holds r-code that works only on that exact release.
-- **Any other 12.8 or later release:** compile every `.cls` under `src/`, with `src/` on the PROPATH.
-- **From a checkout:** put `src/` on the PROPATH.
+This is the OpenEdge 11.6/11.7 backport. Compile every `.cls` under `src/`, with `src/` on the PROPATH.
 
 ## Your first request
 

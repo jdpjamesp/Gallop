@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* Trace sink that writes to the OpenEdge log (LOG-MANAGER:WRITE-MESSAGE), so it follows -clientlog / the
    AppServer log settings you already use. */
 using Gallop.Http.Trace.ITraceWriter.

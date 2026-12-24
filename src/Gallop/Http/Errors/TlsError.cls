@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* A TLS/SSL failure while connecting to a secure host. */
 block-level on error undo, throw.
 

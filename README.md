@@ -2,12 +2,17 @@
 
 A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 
+> **This is the OpenEdge 11.6/11.7 backport of Gallop 0.1.3.** It is a separate build: for OpenEdge 12.8 or later use the
+> [main version](https://github.com/jdpjamesp/Gallop). The author has not tested it on 11.x (the converted source passes the
+> test suite on 12.8). The documentation was written for 12.8, so TLS versions and options may differ on your release.
+> There is no compiled `.pl`: compile `src/` yourself.
+
 **Status:** v0.1.3. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
 
 **New here? Read [Getting started](docs/GETTING-STARTED.md)**: installation and copy-and-paste examples for every common job, with a full [API reference](docs/API-REFERENCE.md) alongside.
 
 ## Quick start
-Put `Gallop-<version>.pl` on the PROPATH (or `src/` when working from a checkout), then:
+Compile every `.cls` under `src/` with `src/` on the PROPATH, then:
 
 ```abl
 using Gallop.Http.Client.
@@ -105,13 +110,12 @@ Content-Length speed. Compressed responses inflate at roughly 10 MB/s of output;
 | `build/` | Test and release scripts |
 
 ## Releases
-A release is `Gallop-<version>.pl` plus a zip containing the library source, docs, examples and `build/make-cert-store.sh`. **The `.pl` holds r-code compiled
-with OpenEdge 12.8.12 and works only on that exact release.** On any other release (including other 12.8.x updates) compile `src/`
-yourself: compile every `.cls` under `src/` with `src/` on the PROPATH. `RCODE-BUILT-WITH.txt` in the zip states the compiler
-release. `build/check-schema-clash.sh` checks that the library still compiles when a database whose fields share Gallop's class names is connected. Build the release with `powershell build/build-release.ps1` (output in `dist/`); the version comes from `src/Gallop/Version.cls`.
+Backport releases are tagged `oe11-v<version>` and are source only: a zip of `src/`, docs, examples and
+`build/make-cert-store.sh`. Build it with `powershell build/build-release.ps1`. Fixes made on `main` are not carried over
+automatically.
 
 ## Requirements
-**OpenEdge 12.8 or later.** That is the only release it is developed and tested on; older releases (including 12.2) are not tested and not supported. Developed on Windows; the full test suite also passes on Linux (12.8.12, via the Docker harness in `tests/docker/`).
+**OpenEdge 11.6 or 11.7** for this backport. See the note at the top.
 
 ## Use at your own risk
 Gallop is provided free of charge and **"as is", without warranty of any kind**. You use it entirely at your own risk. The author does not provide support, bug-fix commitments, security guarantees or updates, and is not liable for any loss or damage arising from its use. Issues and pull requests may be read, but there is no promise of a response. Test it thoroughly in your own environment before relying on it.

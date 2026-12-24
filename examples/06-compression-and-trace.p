@@ -4,9 +4,9 @@ using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 using Gallop.Http.Trace.FileTraceWriter.
 
-var Client oClient.
-var Response oResp.
-var character cLog.
+define variable oClient as class Client no-undo.
+define variable oResp as class Response no-undo.
+define variable cLog as character no-undo.
 
 cLog = session:temp-directory + "gallop-example-trace.log".
 oClient = new Client().

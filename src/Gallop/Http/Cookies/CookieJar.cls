@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* In-memory cookie store following the practical core of RFC 6265: host-only vs Domain cookies,
    Path matching, Secure, Max-Age/Expires, replacement by (name, domain, path), a size cap.
    No public-suffix list: single-label Domain values (e.g. "com") are rejected, nothing smarter. */
@@ -20,7 +21,7 @@ class Gallop.Http.Cookies.CookieJar:
         index idxSeq is primary unique seq
         index idxKey cName cDomain cPath.
 
-    var private integer iNextSeq = 1.
+    define private variable iNextSeq as integer no-undo initial 1.
 
     define public property Count as integer no-undo get. private set.
 
@@ -41,7 +42,7 @@ class Gallop.Http.Cookies.CookieJar:
 
     /* Take every Set-Cookie header of a response received from poUrl. */
     method public void Store(poUrl as Url, poHeaders as HeaderCollection):
-        var integer i.
+        define variable i as integer no-undo.
         do i = 1 to poHeaders:Count:
             if lc(poHeaders:NameAt(i)) = "set-cookie" then
                 StoreOne(poUrl, poHeaders:ValueAt(i)).
@@ -50,9 +51,10 @@ class Gallop.Http.Cookies.CookieJar:
 
     /* Value for a Cookie request header to poUrl, or ? when no cookie applies. */
     method public character HeaderFor(poUrl as Url):
-        var character cResult = ?.
-        var character cPath.
-        var logical lIp.
+        define variable cResult as character no-undo.
+        cResult = ?.
+        define variable cPath as character no-undo.
+        define variable lIp as logical no-undo.
 
         PurgeExpired().
         cPath = RequestPath(poUrl).
@@ -69,23 +71,26 @@ class Gallop.Http.Cookies.CookieJar:
     /* ---- storing ---- */
 
     method private void StoreOne(poUrl as Url, pcLine as character):
-        var character cPair.
-        var character cAttr.
-        var character cAttrName.
-        var character cAttrVal.
-        var integer iEq.
-        var integer i.
-        var character cName.
-        var character cValue.
-        var character cDomain.
-        var character cPath.
-        var logical lHostOnly = true.
-        var logical lSecure.
-        var datetime-tz dtExpires = ?.
-        var datetime-tz dtMaxAge = ?.
-        var logical lMaxAge.
-        var datetime-tz dtParsed.
-        var int64 iSecs.
+        define variable cPair as character no-undo.
+        define variable cAttr as character no-undo.
+        define variable cAttrName as character no-undo.
+        define variable cAttrVal as character no-undo.
+        define variable iEq as integer no-undo.
+        define variable i as integer no-undo.
+        define variable cName as character no-undo.
+        define variable cValue as character no-undo.
+        define variable cDomain as character no-undo.
+        define variable cPath as character no-undo.
+        define variable lHostOnly as logical no-undo.
+        lHostOnly = true.
+        define variable lSecure as logical no-undo.
+        define variable dtExpires as datetime-tz no-undo.
+        dtExpires = ?.
+        define variable dtMaxAge as datetime-tz no-undo.
+        dtMaxAge = ?.
+        define variable lMaxAge as logical no-undo.
+        define variable dtParsed as datetime-tz no-undo.
+        define variable iSecs as int64 no-undo.
 
         cPair = trim(entry(1, pcLine, ";")).
         iEq = index(cPair, "=").
@@ -182,7 +187,7 @@ class Gallop.Http.Cookies.CookieJar:
     end method.
 
     method private void PurgeExpired():
-        var datetime-tz dtNow.
+        define variable dtNow as datetime-tz no-undo.
         dtNow = CurrentTime().
         for each ttCookie where ttCookie.dtExpires <> ?:
             if ttCookie.dtExpires <= dtNow then
@@ -200,7 +205,7 @@ class Gallop.Http.Cookies.CookieJar:
     end method.
 
     method private logical ValidName(pcName as character):
-        var integer i.
+        define variable i as integer no-undo.
         if pcName = "" then return false.
         do i = 1 to length(pcName):
             if asc(substring(pcName, i, 1)) <= 32 or asc(substring(pcName, i, 1)) = 127
@@ -228,7 +233,7 @@ class Gallop.Http.Cookies.CookieJar:
     /* host is the domain itself or a subdomain of it. (Not MATCHES: there "." is a wildcard, which would
        let "badexample.com" pass for "example.com".) */
     method private logical HostCoveredBy(pcHost as character, pcDomain as character):
-        var character cSuffix.
+        define variable cSuffix as character no-undo.
         if pcHost = pcDomain then return true.
         cSuffix = "." + pcDomain.
         return length(pcHost) > length(cSuffix)
@@ -236,15 +241,15 @@ class Gallop.Http.Cookies.CookieJar:
     end method.
 
     method private character RequestPath(poUrl as Url):
-        var integer iQ.
+        define variable iQ as integer no-undo.
         iQ = index(poUrl:PathAndQuery, "?").
         return (if iQ > 0 then substring(poUrl:PathAndQuery, 1, iQ - 1) else poUrl:PathAndQuery).
     end method.
 
     /* RFC 6265 5.1.4: the directory part of the request path, without its trailing slash. */
     method private character DefaultPath(poUrl as Url):
-        var character cPath.
-        var integer iLast.
+        define variable cPath as character no-undo.
+        define variable iLast as integer no-undo.
         cPath = RequestPath(poUrl).
         iLast = r-index(cPath, "/").
         if not cPath begins "/" or iLast <= 1 then return "/".
@@ -259,16 +264,20 @@ class Gallop.Http.Cookies.CookieJar:
 
     /* Lenient cookie date: "Wed, 01 Jan 2031 00:00:00 GMT", "Sunday, 06-Nov-94 08:49:37 GMT", ... */
     method private datetime-tz ParseDate(pcDate as character):
-        var character cNorm.
-        var character cTok.
-        var integer i.
-        var integer iDay = ?.
-        var integer iMonth = ?.
-        var integer iYear = ?.
-        var integer iHour = ?.
-        var integer iMin.
-        var integer iSec.
-        var integer iM.
+        define variable cNorm as character no-undo.
+        define variable cTok as character no-undo.
+        define variable i as integer no-undo.
+        define variable iDay as integer no-undo.
+        iDay = ?.
+        define variable iMonth as integer no-undo.
+        iMonth = ?.
+        define variable iYear as integer no-undo.
+        iYear = ?.
+        define variable iHour as integer no-undo.
+        iHour = ?.
+        define variable iMin as integer no-undo.
+        define variable iSec as integer no-undo.
+        define variable iM as integer no-undo.
 
         cNorm = replace(replace(replace(pcDate, ",", " "), "-", " "), "  ", " ").
         do i = 1 to num-entries(cNorm, " "):

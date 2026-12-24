@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* Turns the text OpenEdge raises for a failed TLS connect into a typed, actionable error. */
 using Gallop.Http.Errors.ExpiredCertificateError.
 using Gallop.Http.Errors.HostnameMismatchError.
@@ -12,9 +13,9 @@ class Gallop.Http.Tls.TlsErrorFactory:
 
     /* Text after "for " up to " in ": the issuer file; remainder (minus trailing "(nnnn)"): the store. */
     method private static void ParseIssuer(pcText as character, output pcFile as character, output pcStore as character):
-        var integer iFor.
-        var integer iIn.
-        var integer iEnd.
+        define variable iFor as integer no-undo.
+        define variable iIn as integer no-undo.
+        define variable iEnd as integer no-undo.
         pcFile = "".
         pcStore = "".
         iFor = index(pcText, ": for ").
@@ -28,11 +29,11 @@ class Gallop.Http.Tls.TlsErrorFactory:
     end method.
 
     method public static TlsError From(pcHost as character, piPort as integer, pcOeMessage as character):
-        var character cLow.
-        var character cTarget.
-        var character cFile.
-        var character cStore.
-        var integer iPos.
+        define variable cLow as character no-undo.
+        define variable cTarget as character no-undo.
+        define variable cFile as character no-undo.
+        define variable cStore as character no-undo.
+        define variable iPos as integer no-undo.
 
         cLow = lower(pcOeMessage).
         cTarget = substitute("&1:&2", pcHost, piPort).

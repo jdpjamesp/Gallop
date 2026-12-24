@@ -1,10 +1,11 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* Growable byte buffer over a MEMPTR. Bulk copies only; capacity grows geometrically. */
 block-level on error undo, throw.
 
 class Gallop.Http.ByteBuffer:
 
-    var private memptr mBuf.
-    var private int64 iCapacity.
+    define private variable mBuf as memptr no-undo.
+    define private variable iCapacity as int64 no-undo.
 
     define public property Size as int64 no-undo
         get.
@@ -41,9 +42,9 @@ class Gallop.Http.ByteBuffer:
 
     /* Ensure room for piExtra more bytes, growing by doubling. Existing data is preserved. */
     method public void Reserve(piExtra as int64):
-        var int64 iNeeded.
-        var int64 iNewCap.
-        var memptr mNew.
+        define variable iNeeded as int64 no-undo.
+        define variable iNewCap as int64 no-undo.
+        define variable mNew as memptr no-undo.
         iNeeded = Size + piExtra.
         if iNeeded <= iCapacity then return.
         iNewCap = iCapacity.
@@ -104,7 +105,7 @@ class Gallop.Http.ByteBuffer:
 
     /* Append piLength bytes of poOther starting at 1-based piFrom (clamped to what exists). */
     method public void AppendSlice(poOther as Gallop.Http.ByteBuffer, piFrom as int64, piLength as int64):
-        var int64 iLen.
+        define variable iLen as int64 no-undo.
         iLen = minimum(piLength, poOther:Size - piFrom + 1).
         if iLen <= 0 then return.
         Reserve(iLen).
@@ -118,7 +119,7 @@ class Gallop.Http.ByteBuffer:
 
     /* Append text encoded in pcCodepage. */
     method public void AppendLongchar(plcData as longchar, pcCodepage as character):
-        var memptr mEncoded.
+        define variable mEncoded as memptr no-undo.
         if length(plcData, "RAW") = 0 then return.
         do on error undo, throw:
             copy-lob from plcData to mEncoded convert target codepage pcCodepage.
@@ -130,20 +131,20 @@ class Gallop.Http.ByteBuffer:
     end method.
 
     method public longchar AsLongchar(pcCodepage as character):
-        var longchar lcOut.
+        define variable lcOut as longchar no-undo.
         this-object:AsLongcharTo(pcCodepage, output lcOut).
         return lcOut.
     end method.
 
     method public void AsLongcharTo(pcCodepage as character, output plcOut as longchar):
-        var memptr mExact.
+        define variable mExact as memptr no-undo.
         fix-codepage(plcOut) = "utf-8".
         if Size = 0 then return.
         /* COPY-LOB ... CONVERT ignores FOR on a MEMPTR and converts the whole thing, so
            hand it an exactly-sized copy (spare capacity is zero-filled and invalid). */
         do on error undo, throw:
             set-size(mExact) = Size.
-            put-bytes(mExact, 1) = get-bytes(mBuf, 1, Size).
+            copy-lob from mBuf starting at 1 for Size to mExact.
             copy-lob from mExact to plcOut convert source codepage pcCodepage.
             finally:
                 set-size(mExact) = 0.

@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* multipart/form-data body made of text fields and files. Files are streamed from disk, not loaded. */
 using Gallop.Http.Body.FileBody.
 using Gallop.Http.Body.IBodySource.
@@ -17,14 +18,14 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
         field segSize as int64
         index idx is primary unique seq.
 
-    var private integer iNext = 1.
-    var private integer iCur = 1.
-    var private int64 iOffset.
-    var private logical lSealed.
-    var private character cCrLf.
+    define private variable iNext as integer no-undo initial 1.
+    define private variable iCur as integer no-undo initial 1.
+    define private variable iOffset as int64 no-undo.
+    define private variable lSealed as logical no-undo.
+    define private variable cCrLf as character no-undo.
 
     define public property Boundary as character no-undo get. private set.
-    var private int64 iLength.
+    define private variable iLength as int64 no-undo.
     /* Reading the length seals the body (adds the closing boundary), so it is always the exact size sent. */
     define public property ContentLength as int64 no-undo
         get():
@@ -53,7 +54,8 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
     end method.
 
     method private void AddText(pcText as character):
-        var ByteBuffer oBuf = new ByteBuffer().
+        define variable oBuf as class ByteBuffer no-undo.
+        oBuf = new ByteBuffer().
         oBuf:AppendLongchar(pcText, "utf-8").
         create ttSeg.
         assign ttSeg.seq = iNext  ttSeg.segBuf = oBuf  ttSeg.segSize = oBuf:Size  iNext = iNext + 1
@@ -76,8 +78,8 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
     end method.
 
     method public MultipartBody AddFile(pcName as character, pcPath as character, pcContentType as character):
-        var character cFull.
-        var character cLeaf.
+        define variable cFull as character no-undo.
+        define variable cLeaf as character no-undo.
         NotSealed().
         Gallop.Http.Body.FileBody:Locate(pcPath).
         if file-info:full-pathname = ? or index(file-info:file-type, "F") = 0 then
@@ -110,9 +112,9 @@ class Gallop.Http.Body.MultipartBody implements IBodySource:
     end method.
 
     method public int64 ReadChunk(poOut as ByteBuffer, piMax as int64):
-        var int64 iTotal.
-        var int64 iTake.
-        var memptr mTmp.
+        define variable iTotal as int64 no-undo.
+        define variable iTake as int64 no-undo.
+        define variable mTmp as memptr no-undo.
         Seal().
         do on error undo, throw:
             do while iTotal < piMax:

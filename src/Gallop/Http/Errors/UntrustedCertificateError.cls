@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* The server certificate chain does not lead to a CA in OpenEdge's certificate store. */
 block-level on error undo, throw.
 

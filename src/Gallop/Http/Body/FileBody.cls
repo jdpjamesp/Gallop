@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* Streams a file from disk in chunks; the file is never held in memory whole and no handle stays open. */
 using Gallop.Http.Body.IBodySource.
 using Gallop.Http.ByteBuffer.
@@ -7,8 +8,8 @@ block-level on error undo, throw.
 
 class Gallop.Http.Body.FileBody implements IBodySource:
 
-    var private character cPath.
-    var private int64 iPos.
+    define private variable cPath as character no-undo.
+    define private variable iPos as int64 no-undo.
 
     define public property ContentLength as int64 no-undo get. private set.
     define public property ContentType as character no-undo initial "application/octet-stream" get. set.
@@ -44,8 +45,8 @@ class Gallop.Http.Body.FileBody implements IBodySource:
     end method.
 
     method public int64 ReadChunk(poOut as ByteBuffer, piMax as int64):
-        var memptr mTmp.
-        var int64 iLen.
+        define variable mTmp as memptr no-undo.
+        define variable iLen as int64 no-undo.
         iLen = minimum(piMax, ContentLength - iPos).
         if iLen <= 0 then return 0.
         do on error undo, throw:

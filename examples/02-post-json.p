@@ -4,10 +4,11 @@ using Gallop.Http.RequestBuilder.
 using Gallop.Http.Response.
 using Progress.Json.ObjectModel.JsonObject.
 
-var Client oClient.
-var Response oResp.
-var JsonObject oBody = new JsonObject().
-var JsonObject oReply.
+define variable oClient as class Client no-undo.
+define variable oResp as class Response no-undo.
+define variable oBody as class JsonObject no-undo.
+oBody = new JsonObject().
+define variable oReply as class JsonObject no-undo.
 
 oBody:Add("title", "Hello from ABL").
 oBody:Add("userId", 1).

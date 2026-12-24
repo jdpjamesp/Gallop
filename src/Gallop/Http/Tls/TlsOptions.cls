@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* TLS settings for https connections; turns them into OpenEdge CONNECT options. */
 using Gallop.Http.Errors.TlsConfigurationError.
 
@@ -17,7 +18,7 @@ class Gallop.Http.Tls.TlsOptions:
     define public property ClientCertificatePassword as character no-undo initial "" get. set.
 
     method private void CheckToken(pcName as character, pcValue as character):
-        var integer i.
+        define variable i as integer no-undo.
         do i = 1 to length(pcValue):
             if asc(substring(pcValue, i, 1)) <= 32 then
                 undo, throw new TlsConfigurationError(
@@ -27,8 +28,8 @@ class Gallop.Http.Tls.TlsOptions:
     end method.
 
     method private logical IsIpAddress(pcHost as character):
-        var integer i.
-        var character cCh.
+        define variable i as integer no-undo.
+        define variable cCh as character no-undo.
         if index(pcHost, ":") > 0 then return true.
         if index(pcHost, ".") = 0 then return false.
         do i = 1 to length(pcHost):
@@ -39,9 +40,9 @@ class Gallop.Http.Tls.TlsOptions:
     end method.
 
     method private character NormaliseProtocols():
-        var integer i.
-        var character cOne.
-        var character cOut.
+        define variable i as integer no-undo.
+        define variable cOne as character no-undo.
+        define variable cOut as character no-undo.
         do i = 1 to num-entries(Protocols):
             cOne = trim(entry(i, Protocols)).
             case lower(cOne):
@@ -59,9 +60,9 @@ class Gallop.Http.Tls.TlsOptions:
 
     /* The options to append to the host/port in a CONNECT string. */
     method public character ConnectOptions(pcHost as character):
-        var character cOut.
-        var character cName.
-        var character cProt.
+        define variable cOut as character no-undo.
+        define variable cName as character no-undo.
+        define variable cProt as character no-undo.
 
         CheckToken("ServerName", ServerName).
         CheckToken("Ciphers", Ciphers).

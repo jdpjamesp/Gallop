@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* The single place the library version is held. Keep in step with CHANGELOG.md. */
 block-level on error undo, throw.
 

@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* application/x-www-form-urlencoded fields, in the order added (duplicates allowed). */
 using Gallop.Http.Body.FormData.
 
@@ -11,7 +12,7 @@ class Gallop.Http.Body.FormData:
         field fldValue as character
         index idx is primary unique seq.
 
-    var private integer iNext = 1.
+    define private variable iNext as integer no-undo initial 1.
 
     method public FormData Add(pcName as character, pcValue as character):
         create ttField.
@@ -23,7 +24,7 @@ class Gallop.Http.Body.FormData:
     end method.
 
     method public character Encoded():
-        var character cOut.
+        define variable cOut as character no-undo.
         for each ttField by ttField.seq:
             cOut = cOut + (if cOut = "" then "" else "&")
                  + Gallop.Http.Body.UrlEncoder:Encode(ttField.fldName) + "="

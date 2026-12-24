@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* The response headers or body exceed the configured limit (Client:MaxHeaderSize / MaxResponseSize). */
 block-level on error undo, throw.
 

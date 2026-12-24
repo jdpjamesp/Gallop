@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* Fluent construction of a Request:  RequestBuilder:Post(url):Header(n, v):Body(text, type):Build() */
 using Gallop.Http.Body.FileBody.
 using Gallop.Http.Body.FormData.
@@ -14,7 +15,7 @@ block-level on error undo, throw.
 
 class Gallop.Http.RequestBuilder:
 
-    var private Request oRequest.
+    define private variable oRequest as class Request no-undo.
 
     constructor private RequestBuilder(pcMethod as character, pcUrl as character):
         oRequest = new Request(pcMethod, Gallop.Http.Url:Parse(pcUrl)).
@@ -56,7 +57,8 @@ class Gallop.Http.RequestBuilder:
 
     /* Text body, sent UTF-8 encoded. */
     method public RequestBuilder Body(plcText as longchar, pcContentType as character):
-        var ByteBuffer oBuf = new ByteBuffer().
+        define variable oBuf as class ByteBuffer no-undo.
+        oBuf = new ByteBuffer().
         oBuf:AppendLongchar(plcText, "utf-8").
         return Body(oBuf, pcContentType).
     end method.
@@ -76,8 +78,8 @@ class Gallop.Http.RequestBuilder:
 
     /* Authorization: Basic base64(user:password), credentials UTF-8 encoded. */
     method public RequestBuilder Basic(pcUser as character, pcPassword as character):
-        var memptr mRaw.
-        var longchar lcIn.
+        define variable mRaw as memptr no-undo.
+        define variable lcIn as longchar no-undo.
         do on error undo, throw:
             lcIn = pcUser + ":" + pcPassword.
             copy-lob from lcIn to mRaw convert target codepage "utf-8".
@@ -96,7 +98,7 @@ class Gallop.Http.RequestBuilder:
 
     /* JSON text body (Content-Type application/json unless you set one). */
     method public RequestBuilder Json(poJson as JsonConstruct):
-        var longchar lcText.
+        define variable lcText as longchar no-undo.
         if type-of(poJson, Progress.Json.ObjectModel.JsonObject) then
             cast(poJson, Progress.Json.ObjectModel.JsonObject):Write(lcText, false).
         else
@@ -119,7 +121,8 @@ class Gallop.Http.RequestBuilder:
 
     /* Streams a file from disk as the whole body. */
     method public RequestBuilder File(pcPath as character, pcContentType as character):
-        var FileBody oFile = new FileBody(pcPath, pcContentType).
+        define variable oFile as class FileBody no-undo.
+        oFile = new FileBody(pcPath, pcContentType).
         return Source(oFile).
     end method.
 

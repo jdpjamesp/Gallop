@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* Decodes an HTTP Content-Encoding (gzip, x-gzip, deflate, identity, or a comma list applied in order). */
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.Compression.Inflater.
@@ -24,8 +25,8 @@ class Gallop.Http.Compression.ContentDecoder:
 
     /* True when every coding in pcEncoding is one this decoder handles. */
     method public logical CanDecode(pcEncoding as character):
-        var integer i.
-        var character cCoding.
+        define variable i as integer no-undo.
+        define variable cCoding as character no-undo.
         if pcEncoding = ? or trim(pcEncoding) = "" then return false.
         do i = 1 to num-entries(pcEncoding):
             cCoding = lc(trim(entry(i, pcEncoding))).
@@ -36,11 +37,12 @@ class Gallop.Http.Compression.ContentDecoder:
 
     /* A new buffer with the decoded body; the codings are undone last-applied first. The caller owns it. */
     method public ByteBuffer Decode(poBody as ByteBuffer, pcEncoding as character):
-        var Inflater oInflater = new Inflater().
-        var ByteBuffer oCurrent.
-        var ByteBuffer oNext.
-        var integer i.
-        var character cCoding.
+        define variable oInflater as class Inflater no-undo.
+        oInflater = new Inflater().
+        define variable oCurrent as class ByteBuffer no-undo.
+        define variable oNext as class ByteBuffer no-undo.
+        define variable i as integer no-undo.
+        define variable cCoding as character no-undo.
 
         assign oInflater:MaxOutput      = MaxOutput
                oInflater:VerifyChecksum = VerifyChecksum

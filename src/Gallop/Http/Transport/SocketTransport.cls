@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* ISocketTransport over an ABL client socket, using plain blocking reads (no WAIT-FOR / events). */
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.Errors.ConnectError.
@@ -11,11 +12,11 @@ block-level on error undo, throw.
 
 class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
 
-    var private handle hSocket.
-    var private integer iTimeoutSecs.
-    var private logical lTimeoutSet.
-    var private TlsOptions oTls.
-    var private integer iConnectMs.
+    define private variable hSocket as handle no-undo.
+    define private variable iTimeoutSecs as integer no-undo.
+    define private variable lTimeoutSet as logical no-undo.
+    define private variable oTls as class TlsOptions no-undo.
+    define private variable iConnectMs as integer no-undo.
 
     destructor public SocketTransport():
         Close().
@@ -30,8 +31,8 @@ class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
        server and send SNI unless the TlsOptions say otherwise. */
     method public static character ConnectString(pcHost as character, piPort as integer, plSecure as logical,
                                                  poTls as TlsOptions, piConnectTimeoutMs as integer):
-        var character cStr.
-        var TlsOptions oUse.
+        define variable cStr as character no-undo.
+        define variable oUse as class TlsOptions no-undo.
         cStr = substitute("-H &1 -S &2", pcHost, piPort).
         if plSecure then
         do:
@@ -44,10 +45,10 @@ class Gallop.Http.Transport.SocketTransport implements ISocketTransport:
     end method.
 
     method public void Connect(pcHost as character, piPort as integer, plSecure as logical):
-        var logical lOk.
-        var character cMsg.
-        var integer i.
-        var character cConnect.
+        define variable lOk as logical no-undo.
+        define variable cMsg as character no-undo.
+        define variable i as integer no-undo.
+        define variable cConnect as character no-undo.
 
         Close().   /* never orphan a handle from an earlier Connect */
         cConnect = ConnectString(pcHost, piPort, plSecure, oTls, iConnectMs).

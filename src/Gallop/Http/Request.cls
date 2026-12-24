@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* An HTTP request description. Build with RequestBuilder. */
 using Gallop.Http.Body.IBodySource.
 using Gallop.Http.ByteBuffer.

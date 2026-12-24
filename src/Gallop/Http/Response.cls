@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* A received HTTP response. Non-2xx statuses are ordinary responses, not errors. */
 using Gallop.Http.ByteBuffer.
 using Gallop.Http.HeaderCollection.
@@ -67,7 +68,8 @@ class Gallop.Http.Response:
     end method.
 
     method public JsonConstruct AsJson():
-        var ObjectModelParser oParser = new ObjectModelParser().
+        define variable oParser as class ObjectModelParser no-undo.
+        oParser = new ObjectModelParser().
         return oParser:Parse(AsLongchar()).
     end method.
 
@@ -76,9 +78,9 @@ class Gallop.Http.Response:
     end method.
 
     method private character Charset():
-        var character cType.
-        var integer iPos.
-        var character cCs.
+        define variable cType as character no-undo.
+        define variable iPos as integer no-undo.
+        define variable cCs as character no-undo.
         cType = Headers:Get("Content-Type").
         if cType = ? then return "utf-8".
         iPos = index(lc(cType), "charset=").
@@ -91,7 +93,7 @@ class Gallop.Http.Response:
 
     /* Map an IANA charset name from Content-Type to the name OpenEdge's convmap knows. */
     method private character OpenEdgeCodepage(pcCharset as character):
-        var character cCs.
+        define variable cCs as character no-undo.
         cCs = lc(pcCharset).
         if cCs = "" then return "utf-8".
         if cCs = "us-ascii" or cCs = "ascii" then return "iso8859-1". /* ASCII is a subset */

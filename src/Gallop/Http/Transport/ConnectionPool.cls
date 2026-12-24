@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* Keeps idle keep-alive connections, keyed by host:port:scheme, so later requests skip the TCP/TLS
    handshake. Idle connections are bounded per host and expire. Not thread-safe (ABL sessions are
    single-threaded). */
@@ -18,8 +19,8 @@ class Gallop.Http.Transport.ConnectionPool:
         index idxSeq is primary unique seq
         index idxKey poolKey seq.
 
-    var private ITransportFactory oFactory.
-    var private integer iNextSeq = 1.
+    define private variable oFactory as class ITransportFactory no-undo.
+    define private variable iNextSeq as integer no-undo initial 1.
 
     define public property IdleCount as integer no-undo get. private set.
 
@@ -48,9 +49,9 @@ class Gallop.Http.Transport.ConnectionPool:
     /* A connected transport: a still-fresh idle one when available, otherwise a new one. */
     method public ISocketTransport Acquire(pcHost as character, piPort as integer, plSecure as logical,
                                            output plReused as logical):
-        var character cKey.
-        var ISocketTransport oT.
-        var logical lExpired.
+        define variable cKey as character no-undo.
+        define variable oT as class ISocketTransport no-undo.
+        define variable lExpired as logical no-undo.
 
         cKey = KeyOf(pcHost, piPort, plSecure).
         plReused = false.
@@ -94,8 +95,8 @@ class Gallop.Http.Transport.ConnectionPool:
        not reuse the connection after that, so it is never handed out just as the proxy closes it. */
     method public void Release(pcHost as character, piPort as integer, plSecure as logical,
                                poTransport as ISocketTransport, plReusable as logical, piIdleLimitMs as int64):
-        var character cKey.
-        var integer iCount.
+        define variable cKey as character no-undo.
+        define variable iCount as integer no-undo.
 
         if not plReusable or MaxIdlePerHost < 1 then
         do:
@@ -128,7 +129,7 @@ class Gallop.Http.Transport.ConnectionPool:
 
     /* Close every idle connection for one host (used when one turned out to be stale). */
     method public void CloseIdle(pcHost as character, piPort as integer, plSecure as logical):
-        var character cKey.
+        define variable cKey as character no-undo.
         cKey = KeyOf(pcHost, piPort, plSecure).
         for each ttIdle where ttIdle.poolKey = cKey:
             cast(ttIdle.transport, ISocketTransport):Close().

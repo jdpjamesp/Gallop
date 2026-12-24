@@ -5,6 +5,10 @@ All notable changes to Gallop are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.1.3-oe11] - 2026-12-24
+- Backport of 0.1.3 to OpenEdge 11.6/11.7: `define variable` for `var`, a temp-table for the generic `List`, and copies kept under
+  the 32K `RAW` limit. Source only.
+
 ## [0.1.3] - 2026-12-24
 - Fixed: with `Client:TraceBodies` on, `Execute` failed with "Invalid character data found in MEMPTR" (12012) when a text response was
   compressed, was not UTF-8, or was cut by `TraceBodyLimit` inside a multibyte character. Response bodies are now traced after

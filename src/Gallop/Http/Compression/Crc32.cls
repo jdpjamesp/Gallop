@@ -1,3 +1,4 @@
+/* Backport of Gallop 0.1.3 (https://github.com/jdpjamesp/Gallop, MIT) for OpenEdge 11.x. */
 /* CRC-32 (the gzip checksum) without bitwise operators: ABL has no XOR, so the register is kept as four
    byte lanes and XOR is a lookup in a 64 KB byte table. The tables are built on first use and shared by the
    whole session (about 65 KB, reported to ByteBuffer:AllocatedBytes); ReleaseTables() frees them.
@@ -11,8 +12,8 @@ class Gallop.Http.Compression.Crc32:
     &scoped-define xor-bytes 65536
     &scoped-define tbl-bytes 1024
 
-    var private static memptr mXor.   /* byte xor: mXor[a * 256 + b + 1] = a xor b */
-    var private static memptr mTbl.   /* 256 entries x 4 lanes (low lane first) */
+    define private static variable mXor as memptr no-undo.   /* byte xor: mXor[a * 256 + b + 1] = a xor b */
+    define private static variable mTbl as memptr no-undo.   /* 256 entries x 4 lanes (low lane first) */
 
     define public static property Initial as int64 no-undo initial 4294967295
         get.
@@ -40,22 +41,22 @@ class Gallop.Http.Compression.Crc32:
     end method.
 
     method private static void BuildTables():
-        var integer[256] aX4.
-        var integer[256] aHi.
-        var integer[256] aLo.
-        var integer x.
-        var integer y.
-        var integer k.
-        var integer r.
-        var integer p.
-        var integer a.
-        var integer b.
-        var integer n.
-        var integer c0.
-        var integer c1.
-        var integer c2.
-        var integer c3.
-        var logical lLsb.
+        define variable aX4 as integer extent 256 no-undo.
+        define variable aHi as integer extent 256 no-undo.
+        define variable aLo as integer extent 256 no-undo.
+        define variable x as integer no-undo.
+        define variable y as integer no-undo.
+        define variable k as integer no-undo.
+        define variable r as integer no-undo.
+        define variable p as integer no-undo.
+        define variable a as integer no-undo.
+        define variable b as integer no-undo.
+        define variable n as integer no-undo.
+        define variable c0 as integer no-undo.
+        define variable c1 as integer no-undo.
+        define variable c2 as integer no-undo.
+        define variable c3 as integer no-undo.
+        define variable lLsb as logical no-undo.
 
         /* 4-bit xor by bits, then 8-bit xor from two nibble lookups */
         do x = 0 to 15:
@@ -117,12 +118,12 @@ class Gallop.Http.Compression.Crc32:
     /* Fold bytes piFrom..piTo (1-based, inclusive) of pmData into the register. */
     method public static void Update(pmData as memptr, piFrom as int64, piTo as int64,
                                      input-output piRegister as int64):
-        var int64 i.
-        var integer iT.
-        var integer c0.
-        var integer c1.
-        var integer c2.
-        var integer c3.
+        define variable i as int64 no-undo.
+        define variable iT as integer no-undo.
+        define variable c0 as integer no-undo.
+        define variable c1 as integer no-undo.
+        define variable c2 as integer no-undo.
+        define variable c3 as integer no-undo.
 
         if piTo < piFrom then return.
         if get-size(mXor) = 0 then BuildTables().
