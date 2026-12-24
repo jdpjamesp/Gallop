@@ -6,6 +6,8 @@ A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 
 **New here? Read [Getting started](docs/GETTING-STARTED.md)**: installation and copy-and-paste examples for every common job, with a full [API reference](docs/API-REFERENCE.md) alongside.
 
+**On OpenEdge 11.6 or 11.7?** There is a separate, untested [backport release](https://github.com/jdpjamesp/Gallop/releases/tag/oe11-v0.1.3), thanks to Sil from Discord.
+
 ## Quick start
 Put `Gallop-<version>.pl` on the PROPATH (or `src/` when working from a checkout), then:
 
