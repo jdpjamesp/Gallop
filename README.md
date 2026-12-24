@@ -5,7 +5,7 @@ A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 > **This is the OpenEdge 11.6/11.7 backport of Gallop 0.1.3.** It is a separate build: for OpenEdge 12.8 or later use the
 > [main version](https://github.com/jdpjamesp/Gallop). The author has not tested it on 11.x (the converted source passes the
 > test suite on 12.8). The documentation was written for 12.8, so TLS versions and options may differ on your release.
-> There is no compiled `.pl`: compile `src/` yourself.
+> There is no compiled `.pl`: compile `src/` yourself. Backport method by Sil from Discord.
 
 **Status:** v0.1.3. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
 

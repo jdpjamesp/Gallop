@@ -6,6 +6,9 @@ commitments, security guarantees or updates. Issues and pull requests may be rea
 A separate backport of Gallop 0.1.3. On OpenEdge 12.8 or later, use the
 [main release](https://github.com/jdpjamesp/Gallop/releases/tag/v0.1.3) instead.
 
+## Credit
+Thanks to Sil from Discord, whose 11.6/11.7 backport this follows.
+
 ## What differs from 0.1.3
 The library's behaviour is intended to be the same. The source avoids language features 11.x lacks (`var`, generic
 collections) and keeps byte copies within the 32K `RAW` limit.
