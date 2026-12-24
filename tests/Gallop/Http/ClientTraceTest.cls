@@ -15,6 +15,7 @@ class Gallop.Http.ClientTraceTest:
     var private FakeNetwork oNet.
     var private Client oClient.
     var private MemoryTraceWriter oTrace.
+    var private character cGz = "1F8B08000000000002FFCB48CDC9C957C8C04E0200F6D253381D000000".   /* gzip of "hello hello hello hello hello" */
 
     @Setup.
     method public void Setup():
@@ -171,6 +172,48 @@ class Gallop.Http.ClientTraceTest:
         Assert:IsFalse(oTrace:Has("request-body-text")).
         Assert:IsTrue(oTrace:Has("< body (18 bytes): response")).
         Assert:IsFalse(oTrace:Has("response-body-text")).
+    end method.
+
+    /* A text response whose body is given as hex; pcExtra is extra header lines, each ending in CRLF. */
+    method private void EnqueueHexText(pcType as character, pcExtra as character, pcHex as character):
+        var FakeTransport oFake.
+        oFake = oNet:Add().
+        oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Type: " + pcType + cCrLf + pcExtra
+                      + "Content-Length: " + string(length(pcHex) / 2) + cCrLf + cCrLf).
+        oFake:EnqueueHex(pcHex).
+        oClient:TraceBodies = true.
+    end method.
+
+    @Test.
+    method public void CompressedBodyIsTracedDecoded():
+        EnqueueHexText("text/plain", "Content-Encoding: gzip" + cCrLf, cGz).
+        Assert:Equals("hello hello hello hello hello", Get("http://example.com/"):AsText()).
+        Assert:IsTrue(oTrace:Has("< Content-Encoding: gzip")).
+        Assert:IsTrue(oTrace:Has("< body (29 bytes): hello hello hello hello hello")).
+    end method.
+
+    @Test.
+    method public void BodyLeftEncodedIsNotTracedAndDoesNotFail():
+        var Response oResp.
+        EnqueueHexText("text/plain", "Content-Encoding: gzip" + cCrLf, cGz).
+        oResp = oClient:Execute(RequestBuilder:Get("http://example.com/"):Header("Accept-Encoding", "gzip"):Build()).
+        Assert:IsFalse(oResp:WasDecoded).
+        Assert:IsTrue(oTrace:Has(substitute("< body (&1 bytes): <gzip encoded, skipped>", length(cGz) / 2))).
+    end method.
+
+    @Test.
+    method public void BodyThatIsNotUtf8DoesNotFailTheRequest():
+        EnqueueHexText("text/plain; charset=iso-8859-1", "", "636166E92E").     /* "caf<e-acute>." in Latin-1 */
+        Assert:Equals(200, Get("http://example.com/"):StatusCode).
+        Assert:IsTrue(oTrace:Has("< body (5 bytes): <not valid UTF-8, skipped>")).
+    end method.
+
+    @Test.
+    method public void BodyCutInsideAMultibyteCharacterDoesNotFail():
+        EnqueueHexText("text/plain", "", "616263E282AC646566").                  /* "abc<euro>def" */
+        oClient:TraceBodyLimit = 5.
+        Assert:Equals(200, Get("http://example.com/"):StatusCode).
+        Assert:IsTrue(oTrace:Has("< body (9 bytes): abc")).
     end method.
 
     @Test.

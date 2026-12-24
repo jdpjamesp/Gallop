@@ -2,7 +2,9 @@
 
 A fast, pure-ABL HTTP client for OpenEdge, built for consuming REST APIs.
 
-**Status:** v0.1.2. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
+**Status:** v0.1.3. All verbs; text, JSON, form, multipart and file-streaming bodies; Basic/Bearer auth; http proxies; http/1.1 over plain sockets and https (TLS 1.2/1.3); `Content-Length`, chunked and read-until-close responses; keep-alive pooling (works behind reverse proxies); redirects; timeouts; cookies; default headers; gzip/deflate decoding in pure ABL; opt-in debug tracing. See [PLAN.md](PLAN.md) and [CHANGELOG.md](CHANGELOG.md).
+
+**New here? Read [Getting started](docs/GETTING-STARTED.md)**: installation and copy-and-paste examples for every common job, with a full [API reference](docs/API-REFERENCE.md) alongside.
 
 ## Quick start
 Put `Gallop-<version>.pl` on the PROPATH (or `src/` when working from a checkout), then:
@@ -32,11 +34,14 @@ merged into `Response:Headers`. Redirects to another origin drop `Authorization`
 `Client:RedactedHeaders` (API keys and the like).
 
 Runnable examples are in [examples/](examples/): GET and POST JSON, downloading to a file, auth/cookies/default headers,
-error handling and timeouts, compression and tracing. Run one with `build/example.sh examples/01-get-json.p`.
+error handling and timeouts, compression and tracing. From a checkout on Windows, run one in Git Bash (needs `openssl`) with
+`build/example.sh examples/01-get-json.p`.
 
 ## Documentation
 | Topic | Doc |
 |-------|-----|
+| **Getting started and how-to examples** | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) |
+| API reference: every class, property and default | [docs/API-REFERENCE.md](docs/API-REFERENCE.md) |
 | Bodies, auth, proxies | [docs/BODIES-AND-AUTH.md](docs/BODIES-AND-AUTH.md) |
 | TLS, certificates, CA stores | [docs/TLS.md](docs/TLS.md) |
 | gzip/deflate, limits | [docs/COMPRESSION.md](docs/COMPRESSION.md) |
@@ -100,13 +105,13 @@ Content-Length speed. Compressed responses inflate at roughly 10 MB/s of output;
 | `build/` | Test and release scripts |
 
 ## Releases
-A release is `Gallop-<version>.pl` plus a zip containing the library source, docs and examples. **The `.pl` holds r-code compiled
+A release is `Gallop-<version>.pl` plus a zip containing the library source, docs, examples and `build/make-cert-store.sh`. **The `.pl` holds r-code compiled
 with OpenEdge 12.8.12 and works only on that exact release.** On any other release (including other 12.8.x updates) compile `src/`
 yourself: compile every `.cls` under `src/` with `src/` on the PROPATH. `RCODE-BUILT-WITH.txt` in the zip states the compiler
 release. `build/check-schema-clash.sh` checks that the library still compiles when a database whose fields share Gallop's class names is connected. Build the release with `powershell build/build-release.ps1` (output in `dist/`); the version comes from `src/Gallop/Version.cls`.
 
 ## Requirements
-**OpenEdge 12.8 or later.** That is the only release it is developed and tested on; older releases (including 12.2) are not tested and not supported. Developed on Windows; Linux testing via Docker is planned.
+**OpenEdge 12.8 or later.** That is the only release it is developed and tested on; older releases (including 12.2) are not tested and not supported. Developed on Windows; the full test suite also passes on Linux (12.8.12, via the Docker harness in `tests/docker/`).
 
 ## Use at your own risk
 Gallop is provided free of charge and **"as is", without warranty of any kind**. You use it entirely at your own risk. The author does not provide support, bug-fix commitments, security guarantees or updates, and is not liable for any loss or damage arising from its use. Issues and pull requests may be read, but there is no promise of a response. Test it thoroughly in your own environment before relying on it.

@@ -37,7 +37,7 @@ Decisions: name **Gallop** (package root `Gallop.*`, repo `Gallop`); v1 = full-f
 4. **Bodies & auth**: JSON, form, multipart, file streaming, Basic/Bearer, proxy.
 5. **Compression** (inflate in ABL) and perf tuning against benchmark.
 6. **Docs, examples, release** (tag v0.1.0, GitHub Actions can't run OpenEdge → document manual test run).
-   - **Done in 0.1.0:** reverse-proxy tests, debug tracing, examples, `Version.cls`, release build. Remaining: tag and GitHub release.
+   - **Done in 0.1.0:** reverse-proxy tests, debug tracing, examples, `Version.cls`, release build. Tagged `v0.1.0`.
    - **Optional debug tracing** (agreed 2026-12-17): `Client:Trace` takes a small writer interface (`ITraceWriter`); default sink is `LOG-MANAGER:WRITE-MESSAGE` (works with `-clientlog`), plus file/stdout sinks. Logs request line + headers, status + headers, timings (connect, first byte, total), bytes in/out, pooled-connection reuse, redirect hops and decode ratios. Safe by default: no bodies, `Authorization`/`Cookie`/`Proxy-Authorization` values redacted; bodies are an explicit opt-in with a size cap. Zero cost when unset. Deliberately **not** built on `OpenEdge.Net.HTTP.Trace` (its `TraceableRequest`/`ExchangeData` are tied to the stock client's types and would add an `OpenEdge.Net.pl` dependency Gallop does not otherwise have). Tests first, plus a leak scenario.
 
 ## Critical files (to be created)
@@ -68,6 +68,7 @@ License choice; repo private vs public; minimum OpenEdge version supported: **de
 - Test server and TLS fixtures run in containers (`docker-compose` under `tests/docker/`); the OpenEdge test runner image is added later. Until then Windows is the reference platform.
 
 ### Release build (source-only .pl)
+**Superseded in 0.1.0:** a `.pl` cannot serve source to the compiler, so the release `.pl` holds r-code for OpenEdge 12.8.12 and the zip carries the source. See the README's Releases section. The original plan follows.
 - We ship **source**, not r-code, so there is no compile step and no per-OpenEdge-version build. One `Gallop-<version>.pl` works everywhere the source is valid.
 - `build/build-release.ps1`: runs `prolib` over `src/` only (never `tests/`, `bench/`, `build/`) to produce `Gallop-<version>.pl`, plus a zip of the same source for people who prefer a PROPATH directory. Tests are excluded by construction because only `src/` is passed in.
 - Caveat to document in the README: source in a library is compiled on first use by the AVM, which needs a compiler licence on the machine (full development licence, not runtime-only), and costs start-up time per session. Users who only have runtime licences must compile it themselves into r-code. We could later offer a `compile.p` helper script for that.

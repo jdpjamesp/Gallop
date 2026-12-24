@@ -325,6 +325,7 @@ class Gallop.Http.Client:
         end.
         if valid-object(Trace) then TraceResponse(poRequest, oResp).
         if lAuto then oResp = Decoded(oResp).
+        if valid-object(Trace) then TraceBody("< ", oResp:Body, oResp:Headers).   /* after decoding: readable */
         if valid-object(Trace) then
             TraceLine(substitute("* done &1 &2 -> &3 in &4 ms (connect &5 ms, first byte &6 ms); sent &7 bytes, received &8 bytes",
                                  poRequest:Method, UrlText(poRequest:Url), oResp:StatusCode, etime - iT0, iConnectMs, iFirstByteMs,
@@ -376,22 +377,52 @@ class Gallop.Http.Client:
         end.
     end method.
 
-    /* Body text (capped) when it is a text-like type; otherwise just its size. */
-    method private void TraceBody(pcPrefix as character, poBody as ByteBuffer, pcContentType as character):
-        var ByteBuffer oSlice.
+    /* Body text (capped) when it is readable text; otherwise its size and why it was left out. Never raises an error
+       for the body's content: tracing must not fail a request that worked. */
+    method private void TraceBody(pcPrefix as character, poBody as ByteBuffer, poHeaders as HeaderCollection):
         var character cType.
+        var character cCoding.
+        var character cText.
         if not TraceBodies or not valid-object(poBody) then return.
-        cType = lc(if pcContentType = ? then "" else pcContentType).
+        cType = poHeaders:Get("Content-Type").
+        cType = lc(if cType = ? then "" else cType).
+        cCoding = poHeaders:Get("Content-Encoding").
         if index(cType, "text") = 0 and index(cType, "json") = 0 and index(cType, "xml") = 0
            and index(cType, "x-www-form-urlencoded") = 0 then
+            cText = "<not text, skipped>".
+        else if poBody:Size > 0 and cCoding <> ? and cCoding <> "" and cCoding <> "identity" then
+            cText = "<" + cCoding + " encoded, skipped>".
+        else
         do:
-            TraceLine(substitute("&1body (&2 bytes): <not text, skipped>", pcPrefix, poBody:Size)).
-            return.
+            cText = BodyStart(poBody).
+            if cText = ? then cText = "<not valid UTF-8, skipped>".
         end.
-        oSlice = new ByteBuffer(minimum(maximum(TraceBodyLimit, 1), maximum(poBody:Size, 1))).
+        TraceLine(pcPrefix + "body (" + string(poBody:Size) + " bytes): " + cText).
+    end method.
+
+    /* The first TraceBodyLimit bytes as text, or ? if they are not UTF-8. */
+    method private character BodyStart(poBody as ByteBuffer):
+        var int64 iLen.
+        var integer i.
+        var character cText.
+        iLen = minimum(maximum(TraceBodyLimit, 1), 30000, poBody:Size).   /* 30000: the text must fit in a CHARACTER */
+        if iLen = 0 then return "".
+        /* a cut can land inside a multibyte character, which is at most 4 bytes: back off by up to 3 */
+        do i = 0 to (if iLen < poBody:Size then integer(minimum(3, iLen - 1)) else 0):
+            cText = Utf8Start(poBody, iLen - i).
+            if cText <> ? then return cText.
+        end.
+        return ?.
+    end method.
+
+    method private character Utf8Start(poBody as ByteBuffer, piLength as int64):
+        var ByteBuffer oSlice = new ByteBuffer(piLength).
         do on error undo, throw:
-            oSlice:AppendSlice(poBody, 1, TraceBodyLimit).
-            TraceLine(substitute("&1body (&2 bytes): &3", pcPrefix, poBody:Size, string(oSlice:AsLongchar("utf-8")))).
+            oSlice:AppendSlice(poBody, 1, piLength).
+            return string(oSlice:AsLongchar("utf-8")).
+            catch e as Progress.Lang.Error:
+                return ?.
+            end catch.
             finally:
                 delete object oSlice.
             end finally.
@@ -401,14 +432,13 @@ class Gallop.Http.Client:
     method private void TraceRequest(poOriginal as Request, poSent as Request):
         TraceLine(substitute("> &1 &2", poOriginal:Method, UrlText(poOriginal:Url))).
         TraceHeaders("> ", poSent:Headers).
-        TraceBody("> ", poOriginal:Body, poSent:Headers:Get("Content-Type")).
+        TraceBody("> ", poOriginal:Body, poSent:Headers).
         if valid-object(poOriginal:BodySource) then TraceLine("> body: streamed (not traced)").
     end method.
 
     method private void TraceResponse(poRequest as Request, poResp as Response):
         TraceLine(substitute("< &1 &2", poResp:StatusCode, poResp:ReasonPhrase)).
         TraceHeaders("< ", poResp:Headers).
-        TraceBody("< ", poResp:Body, poResp:Headers:Get("Content-Type")).
     end method.
 
     /* The response with its body decompressed, when it carries a Content-Encoding we understand. */

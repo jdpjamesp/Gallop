@@ -11,10 +11,10 @@ timestamped). Implement `ITraceWriter:Write(pcLine)` for anything else.
 
 ## What you see
 
-    [gallop] * new connection to api.example.com:443 (tls)
     [gallop] > GET https://api.example.com/v1/items?x=1
-    [gallop] > Accept-Encoding: gzip, deflate
     [gallop] > Authorization: <redacted>
+    [gallop] > Accept-Encoding: gzip, deflate
+    [gallop] * new connection to api.example.com:443 (tls)
     [gallop] < 200 OK
     [gallop] < Content-Encoding: gzip
     [gallop] * decoded gzip: 5213 -> 21877 bytes
@@ -28,8 +28,12 @@ timestamped). Implement `ITraceWriter:Write(pcLine)` for anything else.
 - Values of `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, `Api-Key`, `DB-Api-Key` and
   `X-Auth-Token` are replaced by `<redacted>`. Add your own names with `Client:RedactedHeaders` (comma list).
 - Bodies are **not** traced. `Client:TraceBodies = true` adds text/JSON/XML/form bodies, each cut to
-  `TraceBodyLimit` bytes (default 1024); other types only log their size. Bodies can contain secrets: use it only while debugging.
-- URLs are traced as given: do not put secrets in query strings.
+  `TraceBodyLimit` bytes (default 1024); other types only log their size, and streamed
+  uploads (`File`, `Multipart`) are not traced. Bodies can contain secrets: use it only while debugging.
+  Response bodies are shown after decompression. A body that is still compressed, or is not valid UTF-8, is replaced by a short
+  note such as `<gzip encoded, skipped>`. At most 30000 bytes are shown, whatever `TraceBodyLimit` says.
+- Values of secret-looking query parameters are replaced too; see below. Other parts of the URL are traced as given, and so are
+  URLs inside headers, such as `Location`.
 
 This is Gallop's own trace. It is deliberately not built on `OpenEdge.Net.HTTP.Trace`, which is tied to the stock client's
 request/response types and would make `OpenEdge.Net.pl` a dependency.

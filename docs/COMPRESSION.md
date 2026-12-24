@@ -12,7 +12,8 @@ OpenEdge has no zlib, so Gallop ships its own pure-ABL inflate (`Gallop.Http.Com
   you whether decoding happened. No header is ever dropped from `RawHeaders`.
 - Turn it off with `Client:Decompress = false` (the request then says `Accept-Encoding: identity`).
 - If your request sets its own `Accept-Encoding`, Gallop respects it and returns the body **as sent** (undecoded);
-  `ContentDecoder:Decode(body, "gzip")` is public if you want to decode it yourself.
+  `new ContentDecoder():Decode(oResp:Body, "gzip")` returns a decoded `ByteBuffer` if you want to do it yourself. A default
+  `Accept-Encoding` in `Client:DefaultHeaders` counts as your own too.
 - A coding Gallop does not know (`br`, `zstd`...) is never requested; if a server sends one anyway the body and headers
   are returned untouched.
 

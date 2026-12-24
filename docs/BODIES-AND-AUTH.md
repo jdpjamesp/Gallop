@@ -11,12 +11,16 @@
 
 - `Json`, `Form` and `Body` build the body in memory. **`File` and `Multipart` stream from disk** in `ReadBufferSize`
   chunks (the file is never loaded whole and no file handle stays open). The length is known up front, so they send
-  `Content-Length`. Redirects 307/308 replay a streamed body; 301/302/303 drop it as the RFC says.
-- A `Content-Type` you set yourself always wins over the one implied by the body.
+  `Content-Length`. Redirects 307/308 replay a streamed body; 303 drops it, and so do
+  301/302 after a POST (other methods keep their body).
+- A `Content-Type` you set yourself with `Header` wins over the one implied by `Json`, `Form`, `Multipart`, `File` or `Source`.
+  `Body(data, type)` sets the type you pass it.
 - Multipart names and file names may not contain quotes or line breaks (header injection).
 
 ## Headers are never dropped
-Every header you set is sent verbatim (name case, order and duplicates preserved); only CR/LF injection is refused.
+Every header you set is sent verbatim (name case, order and duplicates preserved); only illegal names and
+CR/LF injection are refused. The one exception is `Content-Length`, which Gallop always works out itself. `RequestBuilder:Header`
+replaces an earlier header of the same name; to send a name twice, call `Headers:Add` on the built `Request`.
 Gallop adds just `Host`, `Content-Length`, `Connection`, and defaults for `User-Agent`, `Accept`, `Accept-Encoding`
 that your own values replace. Every response header is kept on `Response:Headers`, repeated ones included
 (`Get` joins them with ", "; walk `NameAt`/`ValueAt` to see each).

@@ -1,7 +1,7 @@
 # TLS with Gallop
 
 Gallop uses OpenEdge's own client-socket TLS, so its limits apply: **TLS 1.2 and 1.3 only** (OpenEdge 12.8 rejects
-TLS 1.0/1.1 outright; a server limited to those gives `TlsProtocolError`). Hosts are always verified and SNI is always
+TLS 1.0/1.1 outright; a server limited to those gives `TlsProtocolError`). The host name is verified unless you turn that off, and SNI is always
 sent for host names (without SNI many servers fail with an opaque handshake error).
 
 ## Trusting certificates without touching `$DLC/certs`
@@ -11,7 +11,8 @@ issuer of example.com). You do **not** have to edit it. Build your own store and
 
     build/make-cert-store.sh C:/certs/gallop-store [--bundle ca-bundle.pem] [--no-dlc] [my-corporate-ca.pem ...]
 
-then start OpenEdge with `-certstorepath C:/certs/gallop-store` (command line, `.pf`, or the AppServer/PASOE
+The script needs a bash shell (Git Bash on Windows) and `openssl`.
+Then start OpenEdge with `-certstorepath C:/certs/gallop-store` (command line, `.pf`, or the AppServer/PASOE
 startup parameters). The store is a copy of `$DLC/certs` + a public CA bundle (the script finds the one shipped with
 Git/curl/Linux, or give `--bundle`) + any extra CA/self-signed PEM files you list. Re-run it whenever you want
 refreshed roots. Notes:

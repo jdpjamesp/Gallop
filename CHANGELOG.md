@@ -5,6 +5,14 @@ All notable changes to Gallop are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-24
+- Fixed: with `Client:TraceBodies` on, `Execute` failed with "Invalid character data found in MEMPTR" (12012) when a text response was
+  compressed, was not UTF-8, or was cut by `TraceBodyLimit` inside a multibyte character. Response bodies are now traced after
+  decoding, and a body that cannot be shown is noted in the trace instead of failing the request.
+- The release zip now includes `build/make-cert-store.sh`, which the TLS docs and `UntrustedCertificateError` refer to.
+- Docs: new `docs/GETTING-STARTED.md` (how-to examples) and `docs/API-REFERENCE.md`, linked from the README. Corrected the topic docs where
+  they had drifted from the code (redirect bodies, `Content-Length`, `ContentDecoder` usage, trace order and query redaction, Linux status).
+
 ## [0.1.2] - 2026-12-18
 - Source and tooling only; library behaviour is unchanged. Code style: `var` statements replace `define variable`, with objects initialised in the `var` where possible; unused variables removed.
 - Every `_progres` call in the scripts, docs and benchmarks now passes `-q` (quick request). Benchmarks re-measured with it: the stock `OpenEdge.Net` client is about 10x faster than previously reported (Gallop is still roughly 15-40x faster from 1 MB up). README tables updated for Windows and Linux.

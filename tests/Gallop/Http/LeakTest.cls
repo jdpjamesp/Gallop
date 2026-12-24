@@ -575,6 +575,14 @@ class Gallop.Http.LeakTest:
             oClient:Execute(RequestBuilder:Post("http://example.com/"):Body("payload", "text/plain"):Build()).
             oClient:Close().
             oFake = new FakeTransport().
+            oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Type: text/plain" + cCrLf + "Content-Length: 5" + cCrLf + cCrLf).
+            oFake:EnqueueHex("636166E92E").                    /* not UTF-8: the body trace falls back */
+            oClient = new Client(oFake).
+            oClient:Trace = new MemoryTraceWriter().
+            oClient:TraceBodies = true.
+            oClient:Execute(RequestBuilder:Get("http://example.com/"):Build()).
+            oClient:Close().
+            oFake = new FakeTransport().
             oFake:Enqueue("HTTP/1.1 200 OK" + cCrLf + "Content-Length: 50" + cCrLf + cCrLf + "short").      /* failure path */
             oClient = new Client(oFake).
             oClient:Trace = new MemoryTraceWriter().

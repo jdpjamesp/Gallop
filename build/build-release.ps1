@@ -1,5 +1,5 @@
 # Builds the release artifacts into dist/:  Gallop-<version>.pl (r-code of src/) and
-# Gallop-<version>.zip (the .pl, README, LICENSE, CHANGELOG, docs, examples). Run from anywhere:  pwsh build/build-release.ps1
+# Gallop-<version>.zip (the .pl, README, LICENSE, CHANGELOG, docs, examples, src and build/make-cert-store.sh). Run from anywhere:  pwsh build/build-release.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dlc  = if ($env:DLC) { $env:DLC } else { 'C:\Progress\OpenEdge' }
@@ -45,6 +45,9 @@ foreach ($f in 'README.md', 'LICENSE', 'CHANGELOG.md') { if (Test-Path "$root\$f
 Copy-Item -Recurse "$root\docs" "$stage\docs"
 Copy-Item -Recurse "$root\examples" "$stage\examples"
 Copy-Item -Recurse "$root\src" "$stage\src"
+# the docs and UntrustedCertificateError tell users to run this one
+New-Item -ItemType Directory "$stage\build" | Out-Null
+Copy-Item "$root\build\make-cert-store.sh" "$stage\build"
 Compress-Archive -Path $stage -DestinationPath (Join-Path $dist "Gallop-$ver.zip")
 Remove-Item -Recurse -Force $stage
 Write-Host "Built $pl ($((Get-Item $pl).Length) bytes) and Gallop-$ver.zip"
